@@ -42,6 +42,12 @@ class SmbLiveTest {
             assertEquals("merhaba dünya", File(out, "Türkçe not.txt").readText())
             assertEquals("ikinci", File(out, "Türkçe not (2).txt").readText())
             assertTrue(File(src, "klasor/alt/ic.bin").readBytes().contentEquals(File(out, "klasor/alt/ic.bin").readBytes()))
+            // Yeniden adlandır, klasör aç, sil (dolu klasör dahil)
+            fs.rename("Türkçe not (2).txt", "eski not.txt")
+            fs.mkdir("Yeni klasör")
+            fs.delete("klasor", true)
+            fs.delete("Türkçe not.txt", false)
+            assertEquals(listOf("Yeni klasör", "eski not.txt"), sortRemote(fs.list("")).map { it.name })
         }
     }
 }
