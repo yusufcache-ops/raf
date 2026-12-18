@@ -45,6 +45,7 @@ data class DetailActions(
     val share: () -> Unit,
     val rename: () -> Unit,
     val delete: () -> Unit,
+    val shortcut: () -> Unit = {},
 )
 
 @Composable
@@ -111,7 +112,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
-                        BarAction("Paylaş", Ic.share, onClick = actions.share),
+                        if (e.isDir) BarAction("Ana ekrana", Ic.home, onClick = actions.shortcut) else BarAction("Paylaş", Ic.share, onClick = actions.share),
                         BarAction("Yeniden adlandır", Ic.rename, onClick = actions.rename),
                         BarAction("Sil", Ic.trash, danger = true, onClick = actions.delete),
                     ).forEach { a ->

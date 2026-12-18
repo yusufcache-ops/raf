@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Klasör kısayolu ikonu: lila klasör -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#FFC4A8FF" android:pathData="M120,196a30,30 0,0 1,30 -30h72a30,30 0,0 1,21 9l16,16a30,30 0,0 0,21 9h82a30,30 0,0 1,30 30v112a30,30 0,0 1,-30 30H150a30,30 0,0 1,-30 -30z" />
+</vector>

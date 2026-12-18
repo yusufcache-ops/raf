@@ -42,6 +42,12 @@ import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.ui.ArchiveScreen
 import com.lexi.raf.ui.ShareScreen
 import com.lexi.raf.data.TextFiles
+import com.lexi.raf.data.Incoming
+import com.lexi.raf.data.Receive
+import com.lexi.raf.data.mimeMatches
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.widget.Toast
 import com.lexi.raf.ui.TagColors
 import com.lexi.raf.data.TAG_NAMES
 import com.lexi.raf.data.ContentSearch
@@ -127,24 +133,54 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private var hasAccess by mutableStateOf(false)
     private var resumeTick by mutableIntStateOf(0)
+    private var incoming by mutableStateOf<Incoming?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        if (savedInstanceState == null) incoming = Incoming.from(intent)
+        // Seçme ve kaydetme ekranları, açılış amacı tanınmazsa kapanır
+        if ((this is PickActivity || this is ShareActivity) && incoming == null) { finish(); return }
         val prefs = Prefs(this)
         setContent {
             RafTheme {
                 val haze = remember { HazeState() }
                 CompositionLocalProvider(LocalHaze provides haze) {
                     Backdrop {
-                        if (hasAccess) App(prefs, resumeTick, ::openAccessSettings) else PermissionScreen(onGrant = ::openAccessSettings)
+                        if (hasAccess) App(
+                            prefs, resumeTick, ::openAccessSettings,
+                            incoming = incoming,
+                            onIncomingHandled = { if (incoming is Incoming.OpenDir) incoming = null },
+                            onPicked = ::returnPicked,
+                            onCancel = { setResult(RESULT_CANCELED); finish() },
+                            onSaved = { n ->
+                                Toast.makeText(this, "$n öğe kaydedildi", Toast.LENGTH_SHORT).show()
+                                finish()
+                            },
+                        ) else PermissionScreen(onGrant = ::openAccessSettings)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Incoming.from(intent)?.let { incoming = it }
+    }
+
+    /** Seçilen dosyaları isteyen uygulamaya geri verir (okuma izniyle). */
+    private fun returnPicked(files: List<File>) {
+        val uris = files.map { FileProvider.getUriForFile(this, "$packageName.files", it) }
+        if (uris.isEmpty()) return
+        val data = Intent().setData(uris[0]).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        data.clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        setResult(RESULT_OK, data)
+        finish()
     }
 
     override fun onStart() { super.onStart(); Jobs.appVisible = true }
@@ -166,11 +202,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Başka bir uygulama dosya seçerken açılan Raf. */
+class PickActivity : MainActivity()
+
+/** Paylaş menüsünden "Raf'a kaydet" ile açılan Raf. */
+class ShareActivity : MainActivity()
+
 @Composable
-private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
+private fun App(
+    prefs: Prefs, resumeTick: Int, onAllow: () -> Unit,
+    incoming: Incoming? = null,
+    onIncomingHandled: () -> Unit = {},
+    onPicked: (List<File>) -> Unit = {},
+    onCancel: () -> Unit = {},
+    onSaved: (Int) -> Unit = {},
+) {
+    val pick = incoming as? Incoming.Pick
+    val save = incoming as? Incoming.Save
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable { mutableStateOf(if (pick != null || save != null) Tab.FILES else Tab.HOME) }
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
     var vols by remember { mutableStateOf<List<Volume>>(emptyList()) }
     var stats by remember { mutableStateOf<MediaStats?>(null) }
@@ -288,9 +339,22 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); favOpen = false; tagOpen = null; category = c; tab = Tab.FILES }
     fun openFavs() { dirState = DirState.Loading; selected = emptySet(); category = null; tagOpen = null; favOpen = true; tab = Tab.FILES }
     fun openTag(id: Int) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = id; tab = Tab.FILES }
+    // Ana ekran kısayolu: klasörü aç
+    LaunchedEffect(incoming) {
+        val od = incoming as? Incoming.OpenDir ?: return@LaunchedEffect
+        val f = File(od.path)
+        if (f.isDirectory) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = null; dirPath = f.path; tab = Tab.FILES }
+        else say("Klasör bulunamadı: ${f.name}")
+        onIncomingHandled()
+    }
     /** Önizlenebilen dosyayı uygulama içinde, diğerlerini uygun uygulamayla açar. */
     fun openAny(f: File) {
         when {
+            pick != null -> when {
+                !mimeMatches(f.name, pick.mimes) -> say("Bu dosya türü istenmiyor")
+                pick.multiple -> selected = if (f.path in selected) selected - f.path else selected + f.path
+                else -> onPicked(listOf(f))
+            }
             f.extension.lowercase() in Ops.archiveExts -> arcs = arcs + f
             previewKind(f.name) == PreviewKind.IMAGE -> {
                 // Aynı klasördeki resimler arasında kaydırarak geçilebilsin
@@ -539,6 +603,20 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             onCancel = { clip = null },
             onPaste = ::startPaste,
         )
+        pick != null && tab == Tab.FILES -> {
+            val chosen = selected.map(::File).filter { it.isFile }
+            if (pick.multiple && chosen.isNotEmpty()) PasteBar("${chosen.size} dosya seçildi", "Seç", onCancel = { selected = emptySet() }) { onPicked(chosen) }
+            else PasteBar(if (pick.multiple) "Dosyaları seç" else "Bir dosya seç", "Vazgeç", onCancel = onCancel, onPaste = onCancel)
+        }
+        save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null -> PasteBar(
+            text = "${save.count} öğe kaydedilecek", confirm = "Buraya kaydet", onCancel = onCancel,
+        ) {
+            val dest = dir
+            runJob("Kaydediliyor") { prog ->
+                val out = Receive.save(ctx.contentResolver, save, dest, prog)
+                withContext(Dispatchers.Main) { onSaved(out.size) }
+            }
+        }
         else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
     }
 
@@ -636,6 +714,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             openWith = { d?.let { e -> openFile(ctx, e.file, chooser = true)?.let(::say) } },
             zip = { d?.let { zipOrUnzip(listOf(it.file)) } },
             share = { d?.let { shareFiles(ctx, listOf(it.file))?.let(::say) } },
+            shortcut = { d?.let { e -> detail = null; say(pinShortcut(ctx, e.file)) } },
             rename = { d?.let { dialog = Dlg.Rename(it.file) } },
             delete = { d?.let { askDelete(listOf(it.file)) } },
         ),
@@ -785,6 +864,19 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     if (u is UpdateState.Available && u.info.code != dismissedCode) {
         UpdateDialog(u.info, onUpdate = { dismissedCode = u.info.code; Updater.install(ctx) }, onLater = { dismissedCode = u.info.code })
     }
+}
+
+/** Klasörü ana ekrana kısayol olarak ekler; sonucu anlatan mesajı döndürür. */
+private fun pinShortcut(ctx: Context, dir: File): String {
+    val sm = ctx.getSystemService(ShortcutManager::class.java)
+    if (sm == null || !sm.isRequestPinShortcutSupported) return "Ana ekranın kısayol eklemeyi desteklemiyor"
+    val intent = Intent(ctx, MainActivity::class.java).setAction(Incoming.ACTION_OPEN_DIR).putExtra(Incoming.EXTRA_DIR, dir.path)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    val info = ShortcutInfo.Builder(ctx, "klasor:" + dir.path.hashCode())
+        .setShortLabel(dir.name.ifBlank { "Depolama" }.take(24)).setLongLabel(dir.name.ifBlank { "Depolama" })
+        .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, R.mipmap.ic_shortcut_folder))
+        .setIntent(intent).build()
+    return if (runCatching { sm.requestPinShortcut(info, null) }.getOrDefault(false)) "Ana ekrana ekleme penceresi açıldı" else "Kısayol eklenemedi"
 }
 
 /** Ağdan doğrudan oynatılacak dosya. */

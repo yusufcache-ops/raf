@@ -1,5 +1,4 @@
-- Metin düzenleyici: metin dosyalarını aç, değiştir, kaydet; önizlenemeyen dosyaları "Metin olarak aç"
-- + düğmesi: yeni klasör ya da yeni metin dosyası oluştur
-- Resimlerde sağa sola kaydırarak klasördeki diğer resme geç
-- PDF'te iki parmakla yakınlaştırma, çift dokunuşla büyütme
-- Müzik arka planda çalar: uygulamadan çıksan da sürer, bildirimden duraklat ya da kapat
+- Ana ekrana klasör kısayolu: bir klasörün ⋮ panelinde "Ana ekrana"
+- Raf'a kaydet: başka bir uygulamada Paylaş > Raf'a kaydet, sonra klasörü seçip "Buraya kaydet"
+- Dosya seçici: başka uygulamalar dosya isterken (ör. WhatsApp'ta belge eklerken) Raf'ı seçebilirsin
+- Metin düzenleyici, yeni metin dosyası, resimde kaydırma, PDF yakınlaştırma, arka planda müzik
