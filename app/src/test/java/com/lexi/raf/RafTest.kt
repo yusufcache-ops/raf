@@ -1,6 +1,13 @@
 package com.lexi.raf
 
+import com.lexi.raf.data.Entry
+import com.lexi.raf.data.Sort
+import com.lexi.raf.data.Volume
+import com.lexi.raf.data.crumbs
+import com.lexi.raf.data.extOf
+import com.lexi.raf.data.sortEntries
 import com.lexi.raf.update.Updater
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,5 +37,28 @@ class RafTest {
         assertEquals("1,5 KB", sizeText(1536))
         assertEquals("1 MB", sizeText(1024L * 1024))
         assertEquals("118 GB", sizeText(118L * 1024 * 1024 * 1024))
+    }
+
+    @Test fun uzantiRozeti() {
+        assertEquals("PDF", extOf("Sözleşme_2026.pdf"))
+        assertEquals("JPEG", extOf("foto.jpeg"))
+        assertEquals("DOSYA", extOf("README"))
+        assertEquals("DOSYA", extOf(".nomedia"))
+    }
+
+    private fun e(n: String, dir: Boolean = false, size: Long = 0, mod: Long = 0) = Entry(File("/x/$n"), n, dir, size, mod, 0)
+
+    @Test fun siralamaKlasorlerOnce() {
+        val list = listOf(e("zeta.txt", size = 5, mod = 3), e("Çanta", dir = true), e("alfa.pdf", size = 9, mod = 1), e("Belgeler", dir = true))
+        assertEquals(listOf("Belgeler", "Çanta", "alfa.pdf", "zeta.txt"), sortEntries(list, Sort.NAME).map { it.name })
+        assertEquals(listOf("alfa.pdf", "zeta.txt"), sortEntries(list, Sort.SIZE).filter { !it.isDir }.map { it.name })
+        assertEquals(listOf("zeta.txt", "alfa.pdf"), sortEntries(list, Sort.DATE).filter { !it.isDir }.map { it.name })
+    }
+
+    @Test fun yolParcalari() {
+        val vols = listOf(Volume("Dahili depolama", File("/storage/emulated/0"), 100, 50, false), Volume("SD kart", File("/storage/1A2B"), 10, 5, true))
+        assertEquals(listOf("Dahili", "Documents", "Faturalar"), crumbs(File("/storage/emulated/0/Documents/Faturalar"), vols).map { it.label })
+        assertEquals(listOf("SD kart", "DCIM"), crumbs(File("/storage/1A2B/DCIM"), vols).map { it.label })
+        assertEquals(listOf("Dahili"), crumbs(File("/storage/emulated/0"), vols).map { it.label })
     }
 }

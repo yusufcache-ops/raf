@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Geçici ikon: iki raf ve üzerinde klasörler -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- üst raftaki klasörler -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M36,38h8l2,2h8v10h-18z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M58,40h14v10h-14z" />
-    <!-- üst raf -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M32,52h44v3h-44z" />
-    <!-- alt raftaki klasörler -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M38,60h18v9h-18z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M60,57h6l2,2h4v10h-12z" />
-    <!-- alt raf -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M32,71h44v3h-44z" />
+<!-- Raf ikonu: arkada klasör, içinde kağıt, önde cam klasör kapağı (Claude Design · Uygulama ikonu) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M120,196a30,30 0,0 1,30 -30h72a30,30 0,0 1,21 9l16,16a30,30 0,0 0,21 9h82a30,30 0,0 1,30 30v112a30,30 0,0 1,-30 30H150a30,30 0,0 1,-30 -30z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="166" android:endX="0" android:endY="372">
+                <item android:offset="0" android:color="#FF8E6CF0" />
+                <item android:offset="1" android:color="#FF4B3C8F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#EBF3ECFF" android:pathData="M174,200h164a18,18 0,0 1,18 18v84a18,18 0,0 1,-18 18h-164a18,18 0,0 1,-18 -18v-84a18,18 0,0 1,18 -18z" />
+    <path android:fillColor="#8C7C5CE0" android:pathData="M185,224h86a5,5 0,0 1,0 10h-86a5,5 0,0 1,0 -10z" />
+    <path android:fillAlpha="0.93" android:pathData="M138,246h236a38,38 0,0 1,38 38v74a38,38 0,0 1,-38 38h-236a38,38 0,0 1,-38 -38v-74a38,38 0,0 1,38 -38z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="100" android:startY="246" android:endX="412" android:endY="396">
+                <item android:offset="0" android:color="#FFEFE6FF" />
+                <item android:offset="0.45" android:color="#FFC4A8FF" />
+                <item android:offset="1" android:color="#FF9474F2" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#BFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M138,248h236" />
+    <path android:fillColor="#6B241A45" android:pathData="M233,312h46a7,7 0,0 1,0 14h-46a7,7 0,0 1,0 -14z" />
 </vector>

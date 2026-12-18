@@ -1,1 +1,5 @@
-- Raf'ın ilk sürümü: izin ekranı, depolama özeti ve uygulama içi güncelleme
+- Claude Design teması: koyu cam görünüm, lila vurgu, yeni yazı tipleri ve uygulama ikonu
+- Ana sayfa: depolama özeti, SD kart/USB, kategoriler ve son dosyalar
+- Dosya gezgini: klasörlerde gezinme, yol çubuğu, sıralama (ad, tarih, boyut), liste/ızgara görünümü
+- Dosyalar dokununca uygun uygulamayla açılır
+- Ayarlar: varsayılan görünüm, sıralama, gizli dosyalar ve güncelleme

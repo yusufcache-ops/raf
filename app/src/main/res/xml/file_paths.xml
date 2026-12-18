@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dahili depolama ve SD kart/USB (her yer) -->
+<paths>
+    <external-path name="dahili" path="." />
+    <root-path name="kok" path="." />
+</paths>

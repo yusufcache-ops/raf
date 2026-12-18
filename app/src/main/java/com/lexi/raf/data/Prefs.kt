@@ -1,0 +1,19 @@
+package com.lexi.raf.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Kalıcı ayarlar; değişince arayüz kendiliğinden güncellenir. */
+class Prefs(ctx: Context) {
+    private val sp = ctx.getSharedPreferences("raf", Context.MODE_PRIVATE)
+
+    var grid by mutableStateOf(sp.getBoolean("grid", false)); private set
+    var sort by mutableStateOf(runCatching { Sort.valueOf(sp.getString("sort", null) ?: "") }.getOrDefault(Sort.NAME)); private set
+    var showHidden by mutableStateOf(sp.getBoolean("hidden", false)); private set
+
+    fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
+    fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
+    fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }
+}
