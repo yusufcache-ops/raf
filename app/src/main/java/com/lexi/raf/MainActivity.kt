@@ -14,6 +14,9 @@ import com.lexi.raf.data.categoryFiles
 import com.lexi.raf.data.biggestFiles
 import com.lexi.raf.data.sortEntries
 import com.lexi.raf.ui.StorageScreen
+import com.lexi.raf.ui.ViewerScreen
+import com.lexi.raf.data.entryOf
+import com.lexi.raf.data.previewKind
 import com.lexi.raf.ui.TrashScreen
 import com.lexi.raf.data.dateText
 import com.lexi.raf.ui.ActionBar
@@ -144,6 +147,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var storageOpen by rememberSaveable { mutableStateOf(false) }
     var big by remember { mutableStateOf<List<Entry>?>(null) }
+    var favOpen by rememberSaveable { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf<File?>(null) }
 
     DisposableEffect(Unit) {
         val l: (UpdateState) -> Unit = { update = it }
@@ -169,12 +174,16 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun volRootOf(f: File) = vols.firstOrNull { f.path == it.root.path || f.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
     val volRoot = volRootOf(dir)
 
-    LaunchedEffect(dir.path, category, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
+    LaunchedEffect(dir.path, category, favOpen, prefs.favorites, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
         if (tab != Tab.FILES) return@LaunchedEffect
         if (dirState !is DirState.Ready) dirState = DirState.Loading
         val cat = category
         val items = withContext(Dispatchers.IO) {
-            if (cat != null) sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort) else listDir(dir, prefs.showHidden, prefs.sort)
+            when {
+                favOpen -> sortEntries(prefs.favorites.map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort)
+                cat != null -> sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort)
+                else -> listDir(dir, prefs.showHidden, prefs.sort)
+            }
         }
         dirState = if (items == null) DirState.Denied else DirState.Ready(items)
     }
@@ -183,8 +192,11 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     }
 
     fun say(text: String, undo: (() -> Unit)? = null) { toast = ToastMsg(text, undo) }
-    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); category = null; dirPath = f.path; tab = Tab.FILES }
-    fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); category = c; tab = Tab.FILES }
+    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; dirPath = f.path; tab = Tab.FILES }
+    fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); favOpen = false; category = c; tab = Tab.FILES }
+    fun openFavs() { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = true; tab = Tab.FILES }
+    /** Önizlenebilen dosyayı uygulama içinde, diğerlerini uygun uygulamayla açar. */
+    fun openAny(f: File) { if (previewKind(f.name) != null) viewer = f else openFile(ctx, f)?.let { say(it) } }
 
     /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
     fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
@@ -243,6 +255,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     fun goBack() {
         when {
+            viewer != null -> viewer = null
             detail != null -> detail = null
             trashMenu != null -> trashMenu = null
             clashAsk != null -> clashAsk = null
@@ -250,12 +263,12 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
-            tab == Tab.FILES && category != null -> { category = null; tab = Tab.HOME }
+            tab == Tab.FILES && (category != null || favOpen) -> { category = null; favOpen = false; tab = Tab.HOME }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -267,7 +280,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 vol = vols.firstOrNull(), stats = stats, big = big,
                 onBack = { storageOpen = false },
                 onCategory = ::openCategory,
-                onOpen = { openFile(ctx, it.file)?.let(::say) },
+                onOpen = { openAny(it.file) },
                 onMore = { detail = it },
             ) else HomeScreen(
                 vols = vols, stats = stats,
@@ -275,11 +288,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onStorage = { storageOpen = true },
                 onVolume = { openDir(it.root) },
                 onCategory = ::openCategory,
-                onFile = { openFile(ctx, it)?.let(::say) },
+                favCount = prefs.favorites.size,
+                onFavs = ::openFavs,
+                onFile = { openAny(it) },
             )
             Tab.FILES -> BrowserScreen(
-                title = category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
-                crumbs = if (category != null) emptyList() else crumbs(dir, vols),
+                title = if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
+                crumbs = if (category != null || favOpen) emptyList() else crumbs(dir, vols),
+                emptyText = if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
                 state = dirState,
                 sort = prefs.sort,
                 grid = prefs.grid,
@@ -291,7 +307,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                     when {
                         selected.isNotEmpty() -> toggle(e)
                         e.isDir -> openDir(e.file)
-                        else -> openFile(ctx, e.file)?.let(::say)
+                        else -> openAny(e.file)
                     }
                 },
                 onAllow = onAllow,
@@ -308,7 +324,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 results = results, history = prefs.history,
                 onSubmit = { prefs.addHistory(query) },
                 onClearHistory = prefs::clearHistory,
-                onOpen = { e -> prefs.addHistory(query); if (e.isDir) openDir(e.file) else openFile(ctx, e.file)?.let(::say) },
+                onOpen = { e -> prefs.addHistory(query); if (e.isDir) openDir(e.file) else openAny(e.file) },
                 onMore = { detail = it },
             )
             Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
@@ -325,7 +341,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             BarAction("Sıkıştır", Ic.zip) { zipOrUnzip(selectedFiles()) },
             BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
         ))
-        tab == Tab.FILES && c != null && category == null -> PasteBar(
+        tab == Tab.FILES && c != null && category == null && !favOpen -> PasteBar(
             text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
             confirm = if (c.move) "Buraya taşı" else "Yapıştır",
             onCancel = { clip = null },
@@ -334,7 +350,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
     }
 
-    if (tab == Tab.FILES && category == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
+    if (tab == Tab.FILES && category == null && !favOpen && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
 
     JobCard(jobText, jobProgress)
     Toast(toast) { toast?.undo?.invoke() }
@@ -371,8 +387,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 "Tam yol" to e.file.path,
             )
         } ?: emptyList(),
+        fav = d != null && d.file.path in prefs.favorites,
+        onFav = { d?.let { prefs.toggleFavorite(it.file.path) } },
         actions = DetailActions(
-            open = { d?.let { e -> detail = null; if (e.isDir) openDir(e.file) else openFile(ctx, e.file)?.let(::say) } },
+            open = { d?.let { e -> detail = null; if (e.isDir) openDir(e.file) else openAny(e.file) } },
             openWith = { d?.let { e -> openFile(ctx, e.file, chooser = true)?.let(::say) } },
             zip = { d?.let { zipOrUnzip(listOf(it.file)) } },
             share = { d?.let { shareFiles(ctx, listOf(it.file))?.let(::say) } },
@@ -390,7 +408,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         ) { dialog = null; deleteNow(g.files) }
         is Dlg.Rename -> AppDialog(title = "Yeniden adlandır", input = g.file.name, confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
             if (name.trim() == g.file.name) { dialog = null; return@AppDialog }
-            try { Ops.rename(g.file, name); dialog = null; detail = null; refresh++ } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
+            try { val nf = Ops.rename(g.file, name); prefs.moveFavorite(g.file.path, nf.path); dialog = null; detail = null; refresh++ } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
         }
         Dlg.NewFolder -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
             try { Ops.mkdir(dir, name); dialog = null; refresh++ } catch (e: Exception) { say(e.message ?: "Klasör oluşturulamadı") }
@@ -404,6 +422,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             confirm = "Boşalt", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; val all = trashItems.orEmpty(); runJob("Boşaltılıyor") { Trash.purge(all); say("Çöp kutusu boşaltıldı") } }
         null -> {}
+    }
+
+    viewer?.let { f ->
+        ViewerScreen(f, onBack = { viewer = null }, onShare = { shareFiles(ctx, listOf(f))?.let { say(it) } }, onOpenWith = { openFile(ctx, f, chooser = true)?.let { say(it) } })
     }
 
     val u = update

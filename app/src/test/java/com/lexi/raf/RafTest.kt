@@ -4,6 +4,8 @@ import com.lexi.raf.data.Clash
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
+import com.lexi.raf.data.PreviewKind
+import com.lexi.raf.data.previewKind
 import com.lexi.raf.data.fold
 import com.lexi.raf.data.likeEscape
 import com.lexi.raf.data.Sort
@@ -111,6 +113,14 @@ class RafTest {
         assertTrue(!f.exists() && !d.exists())
         assertEquals(2, Trash.restore(ids, root))
         assertTrue(f.exists() && d.isDirectory)
+    }
+
+    @Test fun onizlemeTuru() {
+        assertEquals(PreviewKind.IMAGE, previewKind("IMG_2041.JPG"))
+        assertEquals(PreviewKind.TEXT, previewKind("Notlar.txt"))
+        assertEquals(PreviewKind.VIDEO, previewKind("Tatil.mp4"))
+        assertEquals(PreviewKind.AUDIO, previewKind("ses.mp3"))
+        assertNull(previewKind("Sözleşme.pdf")); assertNull(previewKind("README"))
     }
 
     @Test fun aramaKatlama() {

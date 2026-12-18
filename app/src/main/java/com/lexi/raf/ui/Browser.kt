@@ -64,6 +64,7 @@ fun BrowserScreen(
     onStartSelect: () -> Unit,
     onEndSelect: () -> Unit,
     onSelectAll: () -> Unit,
+    emptyText: Pair<String, String> = "Dosya bulunamadı" to "Bu türde dosya yok.",
 ) {
     val selecting = selected.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
@@ -114,7 +115,7 @@ fun BrowserScreen(
             DirState.Loading -> Skeleton()
             DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)
             is DirState.Ready -> when {
-                state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, "Dosya bulunamadı", "Bu türde dosya yok.")
+                state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, emptyText.first, emptyText.second)
                     else EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")
                 grid -> LazyVerticalGrid(GridCells.Fixed(2), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.items, key = { it.file.path }) { e ->

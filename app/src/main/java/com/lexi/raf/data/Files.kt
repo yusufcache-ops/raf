@@ -29,6 +29,29 @@ data class Entry(
     val ext: String get() = if (isDir) "" else extOf(name)
 }
 
+enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO }
+
+private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
+private val textExt = setOf("txt", "md", "log", "json", "xml", "csv", "ini", "conf", "cfg", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "srt", "gradle", "properties")
+private val videoExt = setOf("mp4", "mkv", "webm", "3gp", "mov", "m4v")
+private val audioExt = setOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus")
+
+/** Uygulama içinde önizlenebilen tür; önizlenemiyorsa null. */
+fun previewKind(name: String): PreviewKind? = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+    in imageExt -> PreviewKind.IMAGE
+    in textExt -> PreviewKind.TEXT
+    in videoExt -> PreviewKind.VIDEO
+    in audioExt -> PreviewKind.AUDIO
+    else -> null
+}
+
+/** Tek bir dosya ya da klasör için liste öğesi. */
+fun entryOf(f: File, showHidden: Boolean): Entry {
+    val dir = f.isDirectory
+    val kids = if (dir) f.list()?.count { showHidden || !it.startsWith(".") } ?: 0 else 0
+    return Entry(f, f.name, dir, if (dir) 0L else f.length(), f.lastModified(), kids)
+}
+
 /** Uzantı rozeti: "Sözleşme.pdf" -> "PDF"; uzantısız dosya -> "DOSYA". */
 fun extOf(name: String): String {
     val dot = name.lastIndexOf('.')

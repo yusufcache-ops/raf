@@ -31,6 +31,7 @@ object Ic {
     const val videos = "M4 6h11v12H4zM15 10l5-3v10l-5-3"
     const val music = "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
     const val downloads = "M12 4v11M7 11l5 5 5-5M5 20h14"
+    const val star = "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"
     const val more = "M12 6h.01M12 12h.01M12 18h.01"
     const val close = "M6 6l12 12M18 6L6 18"
     const val copy = "M9 9h10v11H9zM5 15V4h10"
@@ -44,17 +45,17 @@ object Ic {
 
     private val cache = HashMap<String, ImageVector>()
 
-    fun vector(d: String, stroke: Float = 1.8f): ImageVector = cache.getOrPut("$stroke|$d") {
+    fun vector(d: String, stroke: Float = 1.8f, fill: Boolean = false): ImageVector = cache.getOrPut("$stroke|$fill|$d") {
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(
                 pathData = PathParser().parsePathString(d).toNodes(),
-                fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = stroke,
+                fill = if (fill) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = stroke,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
             ).build()
     }
 }
 
 @Composable
-fun Glyph(d: String, tint: Color, size: Dp = 22.dp, stroke: Float = 1.8f, modifier: Modifier = Modifier) {
-    Icon(Ic.vector(d, stroke), contentDescription = null, tint = tint, modifier = modifier.size(size))
+fun Glyph(d: String, tint: Color, size: Dp = 22.dp, stroke: Float = 1.8f, modifier: Modifier = Modifier, fill: Boolean = false) {
+    Icon(Ic.vector(d, stroke, fill), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }

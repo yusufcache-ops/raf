@@ -45,7 +45,7 @@ data class DetailActions(
 )
 
 @Composable
-fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, String>>, actions: DetailActions, onClose: () -> Unit) {
+fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, String>>, fav: Boolean, onFav: () -> Unit, actions: DetailActions, onClose: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
@@ -71,6 +71,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                         Text(e.name, style = T.h2.copy(fontSize = T.h2.fontSize * 18 / 16))
                         Text(typeLabel, style = T.small)
                     }
+                    RoundButton(Ic.star, onFav, tint = if (fav) C.accent else C.text, fill = fav)
                     RoundButton(Ic.close, onClose)
                 }
                 Column {

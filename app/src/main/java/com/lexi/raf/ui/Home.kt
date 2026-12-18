@@ -47,6 +47,8 @@ fun HomeScreen(
     onStorage: () -> Unit,
     onVolume: (Volume) -> Unit,
     onCategory: (Category) -> Unit,
+    favCount: Int,
+    onFavs: () -> Unit,
     onFile: (File) -> Unit,
 ) {
     Column(
@@ -115,6 +117,16 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onFavs).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Glyph(Ic.star, C.accent)
+            Text("Favoriler", style = T.bodyM, modifier = Modifier.weight(1f))
+            Text("$favCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
+            Glyph(Ic.chevron, C.muted, size = 18.dp)
         }
 
         if (!stats?.recents.isNullOrEmpty()) {

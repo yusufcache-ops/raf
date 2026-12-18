@@ -1,3 +1,3 @@
-- Kategoriler artık gerçek listeler: tüm belgeler, görseller, videolar, müzikler, indirilenler ve arşivler (ZIP, RAR, 7Z, APK…)
-- Depolama analizi: depolama kartına dokun; kategori boyutları ve en büyük 10 dosya
-- "Depolama neredeyse dolu" uyarısı depolama analizini açar
+- Dahili önizleme: resimler (iki parmakla yakınlaştırma), metin dosyaları, video ve ses uygulama içinde açılır
+- Favoriler: ⋮ panelindeki yıldızla ekle, ana sayfadaki Favoriler'den ulaş
+- Diğer dosya türleri eskisi gibi uygun uygulamayla açılır; "Birlikte aç" her zaman panelde

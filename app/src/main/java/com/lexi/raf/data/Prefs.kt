@@ -23,6 +23,11 @@ class Prefs(ctx: Context) {
     }
     fun clearHistory() { history = emptyList(); sp.edit().remove("hist").apply() }
 
+    var favorites by mutableStateOf(sp.getStringSet("favs", emptySet())!!.toSet()); private set
+    private fun saveFavs(v: Set<String>) { favorites = v; sp.edit().putStringSet("favs", v).apply() }
+    fun toggleFavorite(path: String) = saveFavs(if (path in favorites) favorites - path else favorites + path)
+    fun moveFavorite(old: String, new: String) { if (old in favorites) saveFavs(favorites - old + new) }
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

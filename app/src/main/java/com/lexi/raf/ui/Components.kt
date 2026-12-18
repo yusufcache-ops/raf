@@ -71,9 +71,9 @@ private fun Modifier.composedTap(onClick: () -> Unit): Modifier = composed {
 
 /** Yuvarlak cam düğme (geri, ara). */
 @Composable
-fun RoundButton(d: String, onClick: () -> Unit, tint: Color = C.text) {
+fun RoundButton(d: String, onClick: () -> Unit, tint: Color = C.text, fill: Boolean = false) {
     Box(Modifier.size(44.dp).glass(22.dp).tap(22.dp, onClick), contentAlignment = Alignment.Center) {
-        Glyph(d, tint)
+        Glyph(d, tint, fill = fill)
     }
 }
 
