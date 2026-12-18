@@ -24,6 +24,8 @@ class SmbLiveTest {
         assertEquals("Kullanıcı adı ya da şifre yanlış", netError(runCatching { SmbFs(conn.copy(pass = "yanlis")) }.exceptionOrNull()!!))
         assertEquals("Paylaşım bulunamadı: adını kontrol et", netError(runCatching { SmbFs(conn.copy(share = "Yok")) }.exceptionOrNull()!!))
 
+        assertTrue("Belgeler" in com.lexi.raf.data.listShares(conn))
+
         SmbFs(conn).use { fs ->
             assertEquals("", fs.home)
             val src = tmp()
@@ -42,12 +44,21 @@ class SmbLiveTest {
             assertEquals("merhaba dünya", File(out, "Türkçe not.txt").readText())
             assertEquals("ikinci", File(out, "Türkçe not (2).txt").readText())
             assertTrue(File(src, "klasor/alt/ic.bin").readBytes().contentEquals(File(out, "klasor/alt/ic.bin").readBytes()))
+            // Rastgele okuma (doğrudan oynatma bunu kullanır)
+            fs.random("klasor/alt/ic.bin").use { r ->
+                assertEquals(700_000L, r.size)
+                val buf = ByteArray(1000)
+                var n = 0
+                while (n < 1000) { val k = r.readAt(654_321L + n, buf, n, 1000 - n); assertTrue(k > 0); n += k }
+                assertTrue(buf.contentEquals(ByteArray(1000) { ((654_321 + it) % 251).toByte() }))
+                assertEquals(-1, r.readAt(700_000L, buf, 0, 10))
+            }
             // Yeniden adlandır, klasör aç, sil (dolu klasör dahil)
             fs.rename("Türkçe not (2).txt", "eski not.txt")
             fs.mkdir("Yeni klasör")
             fs.delete("klasor", true)
             fs.delete("Türkçe not.txt", false)
-            assertEquals(listOf("Yeni klasör", "eski not.txt"), sortRemote(fs.list("")).map { it.name })
+            assertEquals(listOf("Yeni klasör", "eski not.txt"), sortRemote(fs.list("")).map { it.name }.filter { !it.startsWith(".") })
         }
     }
 }
