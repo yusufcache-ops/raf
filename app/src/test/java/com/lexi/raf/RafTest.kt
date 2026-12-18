@@ -6,6 +6,7 @@ import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
 import com.lexi.raf.data.PreviewKind
 import com.lexi.raf.data.previewKind
+import com.lexi.raf.data.apkFileName
 import com.lexi.raf.data.fold
 import com.lexi.raf.data.likeEscape
 import com.lexi.raf.data.Sort
@@ -121,6 +122,14 @@ class RafTest {
         assertEquals(PreviewKind.VIDEO, previewKind("Tatil.mp4"))
         assertEquals(PreviewKind.AUDIO, previewKind("ses.mp3"))
         assertNull(previewKind("Sözleşme.pdf")); assertNull(previewKind("README"))
+    }
+
+    @Test fun apkAdi() {
+        assertEquals("Raf 0.1.12.apk", apkFileName("Raf", "0.1.12"))
+        assertEquals("A_B.apk", apkFileName("A/B", ""))
+        val d = tmp(); val src = File(d, "base.apk").apply { writeText("apk") }
+        assertEquals("apk", Ops.copyFile(src, File(d, "cikti"), "X 1.apk") {}.readText())
+        assertEquals("X 1 (2).apk", Ops.copyFile(src, File(d, "cikti"), "X 1.apk") {}.name)
     }
 
     @Test fun aramaKatlama() {

@@ -49,6 +49,7 @@ fun HomeScreen(
     onCategory: (Category) -> Unit,
     favCount: Int,
     onFavs: () -> Unit,
+    onApps: () -> Unit,
     onFile: (File) -> Unit,
 ) {
     Column(
@@ -119,6 +120,7 @@ fun HomeScreen(
             }
         }
 
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onFavs).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -127,6 +129,15 @@ fun HomeScreen(
             Text("Favoriler", style = T.bodyM, modifier = Modifier.weight(1f))
             Text("$favCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
             Glyph(Ic.chevron, C.muted, size = 18.dp)
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onApps).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Glyph(Ic.grid, C.accent)
+            Text("Uygulamalar", style = T.bodyM, modifier = Modifier.weight(1f))
+            Glyph(Ic.chevron, C.muted, size = 18.dp)
+        }
         }
 
         if (!stats?.recents.isNullOrEmpty()) {

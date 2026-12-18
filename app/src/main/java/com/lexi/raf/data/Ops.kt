@@ -79,6 +79,17 @@ object Ops {
         }
     }
 
+    /** Tek dosyayı ilerleme bildirerek kopyalar (hedef varsa "(2)" eki alır); oluşan dosyayı döndürür. */
+    fun copyFile(src: File, destDir: File, name: String, progress: (Float) -> Unit): File {
+        if (!destDir.exists() && !destDir.mkdirs()) throw IOException("${destDir.name} klasörü oluşturulamadı")
+        val out = File(destDir, uniqueName(destDir, name))
+        val total = src.length().coerceAtLeast(1)
+        var done = 0L
+        copyTree(src, out) { n -> done += n; progress(done.toFloat() / total) }
+        progress(1f)
+        return out
+    }
+
     fun rename(f: File, newName: String): File {
         val name = newName.trim()
         require(name.isNotEmpty() && !name.contains('/')) { "Geçersiz ad" }

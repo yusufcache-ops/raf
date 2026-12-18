@@ -21,6 +21,10 @@ import com.lexi.raf.data.biggestFiles
 import com.lexi.raf.data.sortEntries
 import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
+import com.lexi.raf.ui.AppsScreen
+import com.lexi.raf.data.AppInfo
+import com.lexi.raf.data.installedApps
+import com.lexi.raf.data.apkFileName
 import com.lexi.raf.data.entryOf
 import com.lexi.raf.data.previewKind
 import com.lexi.raf.ui.TrashScreen
@@ -156,6 +160,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var storageOpen by rememberSaveable { mutableStateOf(false) }
     var big by remember { mutableStateOf<List<Entry>?>(null) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
+    var appsOpen by rememberSaveable { mutableStateOf(false) }
+    var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
+    var appMenu by remember { mutableStateOf<AppInfo?>(null) }
     var viewer by remember { mutableStateOf<File?>(null) }
 
     DisposableEffect(Unit) {
@@ -194,6 +201,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             }
         }
         dirState = if (items == null) DirState.Denied else DirState.Ready(items)
+    }
+    LaunchedEffect(appsOpen, resumeTick) {
+        if (appsOpen) apps = withContext(Dispatchers.IO) { installedApps(ctx) }
     }
     LaunchedEffect(storageOpen, refresh, prefs.showHidden) {
         if (storageOpen) big = withContext(Dispatchers.IO) { biggestFiles(ctx, prefs.showHidden) }
@@ -261,17 +271,19 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             viewer != null -> viewer = null
             detail != null -> detail = null
             trashMenu != null -> trashMenu = null
+            appMenu != null -> appMenu = null
             clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
+            tab == Tab.HOME && appsOpen -> appsOpen = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
             tab == Tab.FILES && (category != null || favOpen) -> { category = null; favOpen = false; tab = Tab.HOME }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -279,7 +291,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
-            Tab.HOME -> if (storageOpen) StorageScreen(
+            Tab.HOME -> if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
+            else if (storageOpen) StorageScreen(
                 vol = vols.firstOrNull(), stats = stats, big = big,
                 onBack = { storageOpen = false },
                 onCategory = ::openCategory,
@@ -293,6 +306,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onCategory = ::openCategory,
                 favCount = prefs.favorites.size,
                 onFavs = ::openFavs,
+                onApps = { appsOpen = true },
                 onFile = { openAny(it) },
             )
             Tab.FILES -> BrowserScreen(
@@ -368,6 +382,31 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         SheetOption("Değiştir", "Hedefteki öğenin üzerine yazılır", false) { ca?.let { paste(it.first, it.second, Clash.REPLACE) } },
         SheetOption("Atla", "Çakışan öğeler olduğu yerde kalır", false) { ca?.let { paste(it.first, it.second, Clash.SKIP) } },
     )) { clashAsk = null }
+
+    val am = appMenu
+    OptionSheet(am != null, am?.label ?: "", listOf(
+        SheetOption("Aç", am?.pkg ?: "", false) {
+            appMenu = null
+            am?.let { a -> ctx.packageManager.getLaunchIntentForPackage(a.pkg)?.let { runCatching { ctx.startActivity(it) } } ?: say("Bu uygulama açılamıyor") }
+        },
+        SheetOption("APK'yı kaydet", if (am?.split == true) "Bölünmüş APK: yalnızca temel parça kaydedilir" else "İndirilenler/Raf klasörüne", false) {
+            appMenu = null
+            am?.let { a ->
+                runJob("APK kaydediliyor") { prog ->
+                    val out = Ops.copyFile(a.apk, File(internalRoot, "Download/Raf"), apkFileName(a.label, a.version), prog)
+                    say("${out.name} İndirilenler/Raf klasörüne kaydedildi")
+                }
+            }
+        },
+        SheetOption("Uygulama bilgisi", "Sistem ayarlarında aç", false) {
+            appMenu = null
+            am?.let { a -> runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}"))) } }
+        },
+        SheetOption("Kaldır", "Android onay penceresi açılır", false) {
+            appMenu = null
+            am?.let { a -> runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}"))) }.onFailure { say("Kaldırma penceresi açılamadı") } }
+        },
+    )) { appMenu = null }
 
     val tm = trashMenu
     OptionSheet(tm != null, tm?.name ?: "", listOf(
