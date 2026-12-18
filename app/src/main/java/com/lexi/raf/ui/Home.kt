@@ -132,15 +132,6 @@ fun HomeScreen(
             }
         }
 
-        // Hızlı erişim: tek kartta ayraçlı satırlar
-        Column(Modifier.fillMaxWidth().glass(20.dp).padding(horizontal = 16.dp)) {
-            QuickRow(Ic.star, "Favoriler", if (favCount > 0) "$favCount" else null, onFavs)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
-            QuickRow(Ic.grid, "Uygulamalar", null, onApps)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
-            QuickRow(IC_NET, "Ağ ve paylaşım", if (netCount > 0) "$netCount" else null, onNet)
-        }
-
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Etiketler", style = T.h2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

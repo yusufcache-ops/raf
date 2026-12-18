@@ -1,3 +1,2 @@
-- Ana sayfa sadeleşti: depolama özeti küçük bir kartta, kategoriler daha kompakt, Favoriler / Uygulamalar / Ağ tek kartta, etiketler küçüldü
-- Son dosyalar bölümü kaldırıldı
-- Depolama dağılımı açıklaması Depolama ekranına taşındı
+- Ana sayfadan Favoriler, Uygulamalar ve Ağ kartı kaldırıldı (Favoriler alt panelde)
+- Uygulamalar ile Ağ ve paylaşım artık Ayarlar > Dosyalar bölümünde

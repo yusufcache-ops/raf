@@ -579,11 +579,11 @@ private fun App(
             moreSheet -> moreSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
-            tab == Tab.HOME && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
+            tab == Tab.SETTINGS && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
             tab == Tab.HOME && shareOpen -> shareOpen = false
             tab == Tab.HOME && cleanOpen -> { cleanOpen = false; cleanSel = emptySet() }
             tagsSheet -> tagsSheet = false
-            tab == Tab.HOME && appsOpen -> appsOpen = false
+            tab == Tab.SETTINGS && appsOpen -> appsOpen = false
             tab == Tab.FILES && dual -> dual = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
             tab == Tab.FILES && (category != null || favOpen || tagOpen != null) -> { category = null; favOpen = false; tagOpen = null; tab = Tab.HOME }
@@ -600,7 +600,7 @@ private fun App(
     // Ekran içeriği bulanıklığın kaynağıdır; üstündeki çubuklar ve paneller onu bulanık gösterir
     val haze = LocalHaze.current
     // Alt menü görünürken içerik menünün üstünde biter (altından akmaz)
-    val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.HOME && netOpen && netConn != null) &&
+    val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.SETTINGS && netOpen && netConn != null) &&
         !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
         !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
     val area = Modifier.fillMaxSize()
@@ -617,48 +617,7 @@ private fun App(
         },
     ) { t ->
         when (t) {
-            Tab.HOME -> if (netOpen) {
-                val nc = netConn
-                if (nc == null) NetScreen(
-                    prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it },
-                    shareOn = shareOn, shareAddr = shareAddr, shareErr = shareErr, onToggleShare = { shareOn = !shareOn },
-                )
-                else RemoteScreen(
-                    conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
-                    onBack = { netConn = null },
-                    onOpenFile = { dirPath, e ->
-                        val kind = previewKind(e.name)
-                        // SMB'de video ve ses indirilmeden, doğrudan sunucudan oynatılır
-                        if (nc.type == NetType.SMB && (kind == PreviewKind.VIDEO || kind == PreviewKind.AUDIO)) stream = StreamReq(nc, joinPath(dirPath, e.name), e.name, e.size, kind == PreviewKind.VIDEO)
-                        else netJob("Açılıyor") { prog ->
-                            val out = File(ctx.cacheDir, "ag").apply { deleteRecursively(); mkdirs() }
-                            openFs(nc).use { NetOps.download(it, dirPath, listOf(e), out, prog) }
-                            openAny(File(out, e.name))
-                        }
-                    },
-                    onDownload = { dirPath, entries ->
-                        netJob("İndiriliyor") { prog ->
-                            val n = openFs(nc).use { NetOps.download(it, dirPath, entries, File(internalRoot, "Download/Raf"), prog) }
-                            say("$n öğe İndirilenler/Raf klasörüne indirildi")
-                        }
-                    },
-                    onUpload = { dirPath ->
-                        clip?.let { cl ->
-                            clip = null
-                            netJob("Yükleniyor") { prog ->
-                                val n = openFs(nc).use { NetOps.upload(it, cl.files, dirPath, prog) }
-                                say("$n öğe yüklendi")
-                            }
-                        }
-                    },
-                    onCancelClip = { clip = null },
-                    onDelete = { dirPath, entries -> if (entries.isNotEmpty()) dialog = Dlg.NetDelete(nc, dirPath, entries) },
-                    onRename = { dirPath, e -> dialog = Dlg.NetRename(nc, dirPath, e) },
-                    onMkdir = { dirPath -> dialog = Dlg.NetMkdir(nc, dirPath) },
-                    backEnabled = viewer == null && stream == null && arcs.isEmpty(),
-                )
-            } else if (shareOpen) ShareScreen(internalRoot, onBack = { shareOpen = false }, onUploaded = { refresh++ })
-            else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
+            Tab.HOME -> if (shareOpen) ShareScreen(internalRoot, onBack = { shareOpen = false }, onUploaded = { refresh++ })
             else if (cleanOpen) CleanScreen(
                 cleanResult, cleanStatus, cleanSel, internalRoot.path,
                 trashCount = trashItems?.size ?: 0, trashSize = cleanTrashSize,
@@ -742,8 +701,50 @@ private fun App(
                 onMore = { detail = it },
                 inside = inside, onInside = { inside = it }, status = contentStatus,
             )
-            Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true }, onSamples = {
+            Tab.SETTINGS -> if (netOpen) {
+                val nc = netConn
+                if (nc == null) NetScreen(
+                    prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it },
+                    shareOn = shareOn, shareAddr = shareAddr, shareErr = shareErr, onToggleShare = { shareOn = !shareOn },
+                )
+                else RemoteScreen(
+                    conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
+                    onBack = { netConn = null },
+                    onOpenFile = { dirPath, e ->
+                        val kind = previewKind(e.name)
+                        // SMB'de video ve ses indirilmeden, doğrudan sunucudan oynatılır
+                        if (nc.type == NetType.SMB && (kind == PreviewKind.VIDEO || kind == PreviewKind.AUDIO)) stream = StreamReq(nc, joinPath(dirPath, e.name), e.name, e.size, kind == PreviewKind.VIDEO)
+                        else netJob("Açılıyor") { prog ->
+                            val out = File(ctx.cacheDir, "ag").apply { deleteRecursively(); mkdirs() }
+                            openFs(nc).use { NetOps.download(it, dirPath, listOf(e), out, prog) }
+                            openAny(File(out, e.name))
+                        }
+                    },
+                    onDownload = { dirPath, entries ->
+                        netJob("İndiriliyor") { prog ->
+                            val n = openFs(nc).use { NetOps.download(it, dirPath, entries, File(internalRoot, "Download/Raf"), prog) }
+                            say("$n öğe İndirilenler/Raf klasörüne indirildi")
+                        }
+                    },
+                    onUpload = { dirPath ->
+                        clip?.let { cl ->
+                            clip = null
+                            netJob("Yükleniyor") { prog ->
+                                val n = openFs(nc).use { NetOps.upload(it, cl.files, dirPath, prog) }
+                                say("$n öğe yüklendi")
+                            }
+                        }
+                    },
+                    onCancelClip = { clip = null },
+                    onDelete = { dirPath, entries -> if (entries.isNotEmpty()) dialog = Dlg.NetDelete(nc, dirPath, entries) },
+                    onRename = { dirPath, e -> dialog = Dlg.NetRename(nc, dirPath, e) },
+                    onMkdir = { dirPath -> dialog = Dlg.NetMkdir(nc, dirPath) },
+                    backEnabled = viewer == null && stream == null && arcs.isEmpty(),
+                )
+            }
+            else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
+            else if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onApps = { appsOpen = true }, onNet = { netOpen = true }, onTags = { tagsSheet = true }, onSamples = {
                     runJob("Deneme dosyaları oluşturuluyor") { prog ->
                         fun raw(id: Int) = runCatching { ctx.resources.openRawResource(id).use { it.readBytes() } }.getOrNull()
                         val d = Samples.create(internalRoot, raw(R.raw.ornek_rar5), raw(R.raw.ornek_sifreli5))
@@ -763,7 +764,7 @@ private fun App(
     val c = clip
     when {
         tab == Tab.FILES && dual -> {}
-        tab == Tab.HOME && netOpen && netConn != null -> {}
+        tab == Tab.SETTINGS && netOpen && netConn != null -> {}
         tab == Tab.FILES && selected.isNotEmpty() -> {
             val sf = selectedFiles()
             val oneArc = sf.singleOrNull()?.let { it.isFile && it.extension.lowercase() in Ops.archiveExts } == true
