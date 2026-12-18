@@ -405,6 +405,43 @@ class RafTest {
         assertTrue(File(d, "Arşivler").list()!!.none { it.startsWith(".") })
     }
 
+    @Test fun officeOkuma() {
+        val O = com.lexi.raf.data.Office
+        val S = com.lexi.raf.data.Samples
+        val d = tmp()
+        // Word: başlık, kalın ve düz paragraf, tablo
+        val docx = File(d, "a.docx").apply { writeBytes(S.zipOf(mapOf("word/document.xml" to """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Giriş</w:t></w:r></w:p>
+            <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Kalın satır</w:t></w:r></w:p>
+            <w:p><w:r><w:t xml:space="preserve">Bir </w:t></w:r><w:r><w:t>iki</w:t></w:r><w:del><w:r><w:delText>silindi</w:delText></w:r></w:del></w:p>
+            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+            </w:body></w:document>""".toByteArray()))) }
+        assertEquals(listOf(
+            com.lexi.raf.data.Office.Block.Heading("Giriş", 1),
+            com.lexi.raf.data.Office.Block.Para("Kalın satır", true),
+            com.lexi.raf.data.Office.Block.Para("Bir iki", false),
+            com.lexi.raf.data.Office.Block.Table(null, listOf(listOf("A", "B"))),
+        ), O.read(docx))
+        // Excel: paylaşılan ve satır içi metin, sayılar, atlanan sütun
+        val xlsx = File(d, "b.xlsx").apply { writeBytes(S.xlsx(listOf(listOf("Ay", "Gelir"), listOf("Ocak", "1350.5")))) }
+        assertEquals(listOf(com.lexi.raf.data.Office.Block.Table("Bütçe", listOf(listOf("Ay", "Gelir"), listOf("Ocak", "1350,5")))), O.read(xlsx))
+        assertEquals(2, O.colIndex("C12")); assertEquals(27, O.colIndex("AB3"))
+        assertEquals("3,5", O.number("3.5000000000000004")); assertEquals("1200", O.number("1200"))
+        // PowerPoint: başlık yer tutucusu ve metin
+        val pptx = File(d, "c.pptx").apply { writeBytes(S.zipOf(mapOf(
+            "ppt/slides/slide2.xml" to """<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>İkinci</a:t></a:r></a:p></p:txBody></p:sp><p:sp><p:txBody><a:p><a:r><a:t>madde</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>""".toByteArray(),
+            "ppt/slides/slide1.xml" to """<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Birinci</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>""".toByteArray(),
+        ))) }
+        assertEquals(listOf(com.lexi.raf.data.Office.Block.Slide(1, "Birinci", emptyList()), com.lexi.raf.data.Office.Block.Slide(2, "İkinci", listOf("madde"))), O.read(pptx))
+        // OpenDocument metin: başlık, boşluk öğesi, liste
+        val odt = File(d, "d.odt").apply { writeBytes(S.zipOf(mapOf("content.xml" to """<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>
+            <text:h text:outline-level="2">Bölüm</text:h><text:p>a<text:s text:c="2"/>b</text:p><text:list><text:list-item><text:p>madde</text:p></text:list-item></text:list>
+            </office:text></office:body></office:document-content>""".toByteArray()))) }
+        assertEquals(listOf(com.lexi.raf.data.Office.Block.Heading("Bölüm", 2), com.lexi.raf.data.Office.Block.Para("a  b"), com.lexi.raf.data.Office.Block.Para("madde")), O.read(odt))
+        assertEquals(com.lexi.raf.data.PreviewKind.OFFICE, previewKind("Rapor.docx")); assertNull(previewKind("Eski.doc"))
+        assertTrue(runCatching { O.read(File(d, "bozuk.docx").apply { writeText("zip değil") }) }.isFailure)
+    }
+
     @Test fun agYardimcilari() {
         assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
         assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))

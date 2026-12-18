@@ -5,6 +5,11 @@ import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
 import android.media.MediaDataSource
 import android.media.MediaPlayer
+import android.graphics.SurfaceTexture
+import android.graphics.drawable.AnimatedImageDrawable
+import android.view.Surface
+import android.view.TextureView
+import android.widget.ImageView
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -16,8 +21,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import com.lexi.raf.work.Player
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.lexi.raf.data.RandomSource
@@ -29,9 +32,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.thread
-import android.view.Gravity
-import android.widget.FrameLayout
-import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,7 +102,7 @@ fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (F
     val pager = if (gallery) rememberPagerState(initialPage = images.indexOfFirst { it.path == file.path }.coerceAtLeast(0)) { images.size } else null
     val cur = if (pager != null) images[pager.currentPage.coerceIn(0, images.lastIndex)] else file
     val typeLabel = when (kind) {
-        PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; PreviewKind.PDF -> "PDF"; null -> "Dosya"
+        PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; PreviewKind.PDF -> "PDF"; PreviewKind.OFFICE -> "Belge"; null -> "Dosya"
     }
     Box(Modifier.fillMaxSize().background(C.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -132,6 +132,7 @@ fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (F
                     kind == PreviewKind.IMAGE -> ImagePreview(file, onZoom = {}) { failed = true }
                     kind == PreviewKind.VIDEO -> VideoPreview(file) { failed = true }
                     kind == PreviewKind.PDF -> PdfPreview(file) { failed = true }
+                    kind == PreviewKind.OFFICE -> OfficePreview(file) { failed = true }
                     else -> AudioPreview(file)
                 }
             }
@@ -208,6 +209,23 @@ private fun ImagePreview(file: File, onZoom: (Boolean) -> Unit, onError: () -> U
         when {
             failed -> ExtCard(file, "Bu resim açılamadı")
             img == null -> Text("Yükleniyor…", style = T.small)
+            file.extension.equals("gif", true) -> AndroidView(
+                factory = { c ->
+                    ImageView(c).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        runCatching {
+                            val d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file))
+                            setImageDrawable(d); (d as? AnimatedImageDrawable)?.start()
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+                    .zoomGestures(file, { scale }, { z, pan ->
+                        val s = (scale * z).coerceIn(1f, 6f)
+                        scale = s; offset = if (s == 1f) Offset.Zero else clamp(offset + pan, s)
+                    }) { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f }
+                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+            )
             else -> Image(
                 img, contentDescription = file.name, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
@@ -307,32 +325,57 @@ private fun MediaControls(pos: Int, duration: Int, playing: Boolean, onToggle: (
     }
 }
 
+/** Video yüzeyi: TextureView (Compose içinde her telefonda sorunsuz çizilir), en-boy oranı korunur. */
 @Composable
-private fun VideoPreview(file: File, onError: () -> Unit) {
-    var view by remember(file) { mutableStateOf<VideoView?>(null) }
-    var playing by remember(file) { mutableStateOf(false) }
-    var duration by remember(file) { mutableIntStateOf(0) }
-    var pos by remember(file) { mutableIntStateOf(0) }
-    LaunchedEffect(playing) { while (playing) { pos = view?.currentPosition ?: 0; delay(250) } }
-    DisposableEffect(file) { onDispose { runCatching { view?.stopPlayback() } } }
-    Column(Modifier.fillMaxSize()) {
+fun VideoSurface(mp: MediaPlayer, ratio: Float, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val wide = ratio >= maxWidth.value / maxHeight.value.coerceAtLeast(1f)
         AndroidView(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(ratio, matchHeightConstraintsFirst = !wide),
             factory = { c ->
-                val v = VideoView(c)
-                v.setVideoPath(file.path)
-                v.setOnPreparedListener { duration = it.duration; v.start(); playing = true }
-                v.setOnCompletionListener { playing = false; pos = duration }
-                v.setOnErrorListener { _, _, _ -> onError(); true }
-                view = v
-                FrameLayout(c).apply {
-                    addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+                TextureView(c).apply {
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        var s: Surface? = null
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) { s = Surface(st); runCatching { mp.setSurface(s) } }
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { runCatching { mp.setSurface(null) }; s?.release(); return true }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                    }
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun VideoPreview(file: File, onError: () -> Unit) {
+    val mp = remember(file) { MediaPlayer() }
+    var ready by remember(file) { mutableStateOf(false) }
+    var playing by remember(file) { mutableStateOf(false) }
+    var duration by remember(file) { mutableIntStateOf(0) }
+    var pos by remember(file) { mutableIntStateOf(0) }
+    var ratio by remember(file) { mutableFloatStateOf(16f / 9f) }
+    DisposableEffect(file) {
+        Player.pause() // arka plandaki müzik videonun sesine karışmasın
+        try {
+            mp.setDataSource(file.path)
+            mp.setOnPreparedListener { duration = it.duration; ready = true; it.start(); playing = true }
+            mp.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
+            mp.setOnCompletionListener { playing = false; pos = duration }
+            mp.setOnErrorListener { _, _, _ -> onError(); true }
+            mp.prepareAsync()
+        } catch (_: Exception) { onError() }
+        onDispose { runCatching { mp.release() } }
+    }
+    LaunchedEffect(playing) { while (playing) { pos = runCatching { mp.currentPosition }.getOrDefault(pos); delay(250) } }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            VideoSurface(mp, ratio, Modifier.fillMaxSize())
+            if (!ready) Text("Yükleniyor…", style = T.small)
+        }
         MediaControls(pos, duration, playing,
-            onToggle = { view?.let { v -> if (v.isPlaying) { v.pause(); playing = false } else { v.start(); playing = true } } },
-            onSeek = { f -> view?.seekTo((f * duration).toInt()); pos = (f * duration).toInt() })
+            onToggle = { if (ready) runCatching { if (mp.isPlaying) { mp.pause(); playing = false } else { mp.start(); playing = true } } },
+            onSeek = { f -> if (ready) runCatching { mp.seekTo((f * duration).toInt()); pos = (f * duration).toInt() } })
     }
 }
 
@@ -417,19 +460,7 @@ fun StreamScreen(name: String, size: Long, video: Boolean, onBack: () -> Unit, o
             } else {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp, start = if (video) 0.dp else 20.dp, end = if (video) 0.dp else 20.dp), contentAlignment = Alignment.Center) {
                     if (video) {
-                        val wide = ratio >= maxWidth.value / maxHeight.value.coerceAtLeast(1f)
-                        AndroidView(
-                            modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(ratio, matchHeightConstraintsFirst = !wide),
-                            factory = { c ->
-                                SurfaceView(c).apply {
-                                    holder.addCallback(object : SurfaceHolder.Callback {
-                                        override fun surfaceCreated(h: SurfaceHolder) { runCatching { mp.setDisplay(h) } }
-                                        override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) {}
-                                        override fun surfaceDestroyed(h: SurfaceHolder) { runCatching { mp.setDisplay(null) } }
-                                    })
-                                }
-                            },
-                        )
+                        VideoSurface(mp, ratio, Modifier.fillMaxSize())
                         if (!ready) Text("Bağlanıyor…", style = T.small)
                     } else ExtCard(File(name), if (ready) "Ses dosyası" else "Bağlanıyor…")
                 }

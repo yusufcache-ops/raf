@@ -1,3 +1,4 @@
-- Deneme dosyaları: Ayarlar > "Deneme dosyaları oluştur" ile dahili depolamaya "Raf Deneme" klasörü gelir
-- İçinde metin, resim, PDF, Word belgesi, ses, ZIP/7Z/RAR arşivleri (şifreli olanlar dahil) ve temizlik denemesi için kopya dosyalar var
-- Ne nasıl denenir ve şifreler klasördeki "BENİ OKU.txt" dosyasında
+- Word, Excel ve PowerPoint (docx, xlsx, pptx, odt, ods, odp) uygulama içinde açılır: metin, başlıklar, tablolar ve slaytlar
+- Video oynatıcı yenilendi; hareketli GIF'ler oynar
+- Kopyala ve Taşı artık ⋮ panelinde de var; ayrıca "Yolu kopyala". Kopyaladıktan sonra hedef klasöre gidip alttaki "Yapıştır"a bas
+- Deneme dosyalarına video ve Excel tablosu eklendi

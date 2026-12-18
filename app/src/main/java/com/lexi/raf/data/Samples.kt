@@ -51,6 +51,7 @@ object Samples {
 
         // Belgeler
         f("Belgeler/Deneme belgesi.pdf").writeBytes(pdf())
+        f("Belgeler/Tablo.xlsx").writeBytes(xlsx(listOf(listOf("Ay", "Gelir", "Gider"), listOf("Ocak", "1200", "950"), listOf("Şubat", "1350.5", "1010"), listOf("Mart", "1100", "1200"))))
         f("Belgeler/Rapor.docx").writeBytes(docx("Yıllık rapor", "Bu Word belgesinin içinde zeytin kelimesi geçiyor. Arama'da \"Dosya içinde\" açıkken zeytin diye ara."))
 
         // Ses
@@ -103,7 +104,11 @@ object Samples {
 
         Belgeler/
           - Deneme belgesi.pdf: iki sayfa; kaydır, iki parmakla yakınlaştır.
+          - Rapor.docx ve Tablo.xlsx uygulama içinde açılır.
           - Rapor.docx ve PDF'in içinde "zeytin" kelimesi var: Arama'da "Dosya içinde"yi açıp ara.
+
+        Video/
+          - Deneme videosu.mp4: 4 saniyelik video (telefonun video kodlayıcısıyla üretilir).
 
         Ses/
           - Deneme sesi.wav: çalarken uygulamadan çık, bildirimden duraklat.
@@ -188,6 +193,25 @@ object Samples {
             "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""".toByteArray(),
             "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""".toByteArray(),
             "word/document.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:t>${esc(title)}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">${esc(body)}</w:t></w:r></w:p></w:body></w:document>""".toByteArray(),
+        ))
+    }
+
+    /** Excel'in açabildiği en küçük .xlsx (tek sayfa; sayı görünenler sayı olarak yazılır). */
+    fun xlsx(rows: List<List<String>>): ByteArray {
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        fun col(i: Int) = ('A' + i).toString()
+        val data = rows.mapIndexed { r, row ->
+            "<row r=\"${r + 1}\">" + row.mapIndexed { c, v ->
+                val ref = "${col(c)}${r + 1}"
+                if (v.toDoubleOrNull() != null) "<c r=\"$ref\"><v>$v</v></c>" else "<c r=\"$ref\" t=\"inlineStr\"><is><t>${esc(v)}</t></is></c>"
+            }.joinToString("") + "</row>"
+        }.joinToString("")
+        return zipOf(mapOf(
+            "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>""".toByteArray(),
+            "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""".toByteArray(),
+            "xl/workbook.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Bütçe" sheetId="1" r:id="rId1"/></sheets></workbook>""".toByteArray(),
+            "xl/_rels/workbook.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""".toByteArray(),
+            "xl/worksheets/sheet1.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$data</sheetData></worksheet>""".toByteArray(),
         ))
     }
 

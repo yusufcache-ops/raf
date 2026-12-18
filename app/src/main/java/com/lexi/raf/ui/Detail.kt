@@ -50,6 +50,9 @@ data class DetailActions(
     val rename: () -> Unit,
     val delete: () -> Unit,
     val shortcut: () -> Unit = {},
+    val copy: () -> Unit = {},
+    val move: () -> Unit = {},
+    val copyPath: () -> Unit = {},
 )
 
 @Composable
@@ -116,6 +119,22 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                 }
                 Box(Modifier.fillMaxWidth().height(48.dp).glass(16.dp).tap(16.dp, actions.zip), contentAlignment = Alignment.Center) {
                     Text(if (!e.isDir && e.ext in setOf("ZIP", "RAR", "7Z")) "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        BarAction("Kopyala", Ic.copy, onClick = actions.copy),
+                        BarAction("Taşı", Ic.move, onClick = actions.move),
+                        BarAction("Yolu kopyala", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", onClick = actions.copyPath),
+                    ).forEach { a ->
+                        Column(
+                            Modifier.weight(1f).height(64.dp).glass(18.dp).tap(18.dp, a.onClick),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        ) {
+                            Glyph(a.d, C.text)
+                            Text(a.label, style = T.tiny.copy(color = C.text, fontWeight = FontWeight.Medium), maxLines = 1)
+                        }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(

@@ -32,7 +32,7 @@ data class Entry(
 /** Etiketler: sabit beş renk; sıra numarası kimliktir. */
 val TAG_NAMES = listOf("Önemli", "İş", "Kişisel", "Fatura", "Sonra")
 
-enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO, PDF }
+enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO, PDF, OFFICE }
 
 private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
 private val textExt = setOf("txt", "md", "log", "json", "xml", "csv", "ini", "conf", "cfg", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "srt", "gradle", "properties")
@@ -46,6 +46,7 @@ fun previewKind(name: String): PreviewKind? = when (name.substringAfterLast('.',
     in videoExt -> PreviewKind.VIDEO
     in audioExt -> PreviewKind.AUDIO
     "pdf" -> PreviewKind.PDF
+    in Office.exts -> PreviewKind.OFFICE
     else -> null
 }
 

@@ -46,6 +46,7 @@ import com.lexi.raf.ui.CleanResult
 import com.lexi.raf.ui.Fact
 import com.lexi.raf.data.Props
 import com.lexi.raf.data.Samples
+import com.lexi.raf.data.SampleVideo
 import com.lexi.raf.data.queryFiles
 import com.lexi.raf.data.Clean
 import com.lexi.raf.data.TextFiles
@@ -458,6 +459,17 @@ private fun App(
             say("$n öğe ${if (c.move) "taşındı" else "kopyalandı"}")
         }
     }
+    /**
+     * Kopyala/Taşı: öğeler panoya alınır ve gerçek bir klasöre geçilir (kategori, favori, arama ya da ana sayfadan
+     * gelindiyse ilk öğenin klasörüne). Alttaki çubuktan hedef klasörde "Yapıştır" denir.
+     */
+    fun startClip(files: List<File>, move: Boolean) {
+        if (files.isEmpty()) return
+        clip = Clip(files, move); selected = emptySet()
+        if (tab != Tab.FILES || category != null || favOpen || tagOpen != null) openDir(files[0].parentFile ?: internalRoot)
+        say(if (move) "Hedef klasöre git, alttan \"Buraya taşı\"ya bas" else "Hedef klasöre git, alttan \"Yapıştır\"a bas")
+    }
+
     fun startPaste() {
         val c = clip ?: return
         if (Ops.clashes(c.files, dir).isNotEmpty()) clashAsk = c to dir else paste(c, dir, Clash.KEEP_BOTH)
@@ -637,6 +649,9 @@ private fun App(
                     runJob("Deneme dosyaları oluşturuluyor") { prog ->
                         fun raw(id: Int) = runCatching { ctx.resources.openRawResource(id).use { it.readBytes() } }.getOrNull()
                         val d = Samples.create(internalRoot, raw(R.raw.ornek_rar5), raw(R.raw.ornek_sifreli5))
+                        prog(0.5f)
+                        // Video telefonun kodlayıcısıyla üretilir; desteklemiyorsa atlanır
+                        runCatching { SampleVideo.write(File(d, "Video/Deneme videosu.mp4")) }
                         prog(1f)
                         withContext(Dispatchers.Main) { openDir(d); say("${d.name} klasörü oluşturuldu: önce BENİ OKU.txt'ye bak") }
                     }
@@ -652,8 +667,8 @@ private fun App(
         tab == Tab.FILES && dual -> {}
         tab == Tab.HOME && netOpen && netConn != null -> {}
         tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
-            BarAction("Kopyala", Ic.copy) { clip = Clip(selectedFiles(), false); selected = emptySet(); say("Hedef klasöre gidip yapıştır") },
-            BarAction("Taşı", Ic.move) { clip = Clip(selectedFiles(), true); selected = emptySet(); say("Hedef klasöre gidip taşı") },
+            BarAction("Kopyala", Ic.copy) { startClip(selectedFiles(), false) },
+            BarAction("Taşı", Ic.move) { startClip(selectedFiles(), true) },
             BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
             BarAction("Diğer", Ic.more) { moreSheet = true },
         ))
@@ -700,7 +715,8 @@ private fun App(
         },
     )) { moreSheet = false }
 
-    OptionSheet(createSheet, "Oluştur", listOf(
+    OptionSheet(createSheet, "Oluştur", listOfNotNull(
+        clip?.let { cl -> SheetOption(if (cl.move) "Buraya taşı" else "Yapıştır", "${cl.files.size} öğe bu klasöre", false) { createSheet = false; startPaste() } },
         SheetOption("Yeni klasör", "Bu klasörün içinde", false) { createSheet = false; dialog = Dlg.NewFolder },
         SheetOption("Yeni metin dosyası", "Boş bir .txt dosyası oluşturup düzenleyicide açar", false) { createSheet = false; dialog = Dlg.NewText },
     )) { createSheet = false }
@@ -788,6 +804,9 @@ private fun App(
             zip = { d?.let { zipOrUnzip(listOf(it.file)) } },
             share = { d?.let { shareFiles(ctx, listOf(it.file))?.let(::say) } },
             shortcut = { d?.let { e -> detail = null; say(pinShortcut(ctx, e.file)) } },
+            copy = { d?.let { e -> detail = null; startClip(listOf(e.file), false) } },
+            move = { d?.let { e -> detail = null; startClip(listOf(e.file), true) } },
+            copyPath = { d?.let { e -> copyText(ctx, e.file.path); say("Yol kopyalandı") } },
             rename = { d?.let { dialog = Dlg.Rename(it.file) } },
             delete = { d?.let { askDelete(listOf(it.file)) } },
         ),
