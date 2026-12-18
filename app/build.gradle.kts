@@ -71,6 +71,7 @@ dependencies {
     implementation("com.rapid7.client:dcerpc:0.12.13")  // SMB paylaşım listesi
     implementation("com.github.junrar:junrar:8.1.2")    // RAR açma (RAR4 ve RAR5)
     implementation("org.apache.commons:commons-compress:1.27.1") // 7Z açma
+    implementation("net.lingala.zip4j:zip4j:2.11.5")    // şifreli ZIP açma
     implementation("org.tukaani:xz:1.10")               // 7Z içindeki LZMA
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockftpserver:MockFtpServer:3.1.0") // FTP kodunu sahte sunucuya karşı dener; APK'ya girmez

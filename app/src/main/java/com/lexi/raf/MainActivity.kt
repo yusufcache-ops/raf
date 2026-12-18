@@ -41,6 +41,7 @@ import com.lexi.raf.data.RandomSource
 import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.ui.ArchiveScreen
 import com.lexi.raf.data.Arc
+import com.lexi.raf.data.ArcPasswordException
 import androidx.compose.runtime.key
 import com.lexi.raf.data.RemoteEntry
 import com.lexi.raf.data.joinPath
@@ -196,6 +197,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var netForm by remember { mutableStateOf<NetConn?>(null) }
     var netFormOpen by remember { mutableStateOf(false) }
     var stream by remember { mutableStateOf<StreamReq?>(null) }
+    var arcPw by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // arşiv şifreleri yalnızca bellekte tutulur
+    var moreSheet by remember { mutableStateOf(false) }
     var arcs by remember { mutableStateOf<List<File>>(emptyList()) } // açık arşivler; iç içe arşivde sonuncusu görünür
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
@@ -273,6 +276,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun netJob(label: String, block: suspend ((Float) -> Unit) -> Unit) =
         runJob(label) { prog -> try { block(prog) } catch (e: Exception) { throw IOException(netError(e)) } }
 
+    /** Arşiv işi: şifre gerekiyorsa ya da tutmadıysa sorar, girilince aynı işi yeniden dener. */
+    fun arcJob(a: File, label: String, block: suspend (pw: String?, prog: (Float) -> Unit) -> Unit) {
+        runJob(label) { prog ->
+            try { block(arcPw[a.path], prog) }
+            catch (e: ArcPasswordException) { dialog = Dlg.ArcPassword(a, e.wrong) { arcJob(a, label, block) } }
+        }
+    }
+
     fun deleteNow(files: List<File>) {
         selected = emptySet(); detail = null
         runJob("Çöpe taşınıyor") {
@@ -305,7 +316,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         selected = emptySet(); detail = null
         val single = files.singleOrNull()
         if (single != null && single.isFile && single.extension.lowercase() in Ops.archiveExts) {
-            runJob("Çıkarılıyor") { prog -> val d = Ops.extract(single, prog); say("${d.name} klasörüne çıkarıldı") }
+            arcJob(single, "Çıkarılıyor") { pw, prog -> val d = Ops.extract(single, pw, prog); say("${d.name} klasörüne çıkarıldı") }
         } else {
             val parent = files.first().parentFile ?: dir
             val name = Ops.uniqueName(parent, (single?.let { if (it.isDirectory) it.name else it.nameWithoutExtension } ?: "Arşiv") + ".zip")
@@ -324,6 +335,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             netMenu != null -> netMenu = null
             clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
+            moreSheet -> moreSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.HOME && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
@@ -335,7 +347,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty()) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -464,9 +476,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
             BarAction("Kopyala", Ic.copy) { clip = Clip(selectedFiles(), false); selected = emptySet(); say("Hedef klasöre gidip yapıştır") },
             BarAction("Taşı", Ic.move) { clip = Clip(selectedFiles(), true); selected = emptySet(); say("Hedef klasöre gidip taşı") },
-            BarAction("Paylaş", Ic.share) { shareFiles(ctx, selectedFiles())?.let(::say) },
-            BarAction("Sıkıştır", Ic.zip) { zipOrUnzip(selectedFiles()) },
             BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
+            BarAction("Diğer", Ic.more) { moreSheet = true },
         ))
         tab == Tab.FILES && c != null && category == null && !favOpen -> PasteBar(
             text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
@@ -485,6 +496,17 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     OptionSheet(sortSheet, "Sırala", Sort.entries.map { s ->
         SheetOption(s.label, s.sub, prefs.sort == s) { prefs.updateSort(s); sortSheet = false }
     }) { sortSheet = false }
+
+    val picked = if (moreSheet) selectedFiles() else emptyList()
+    val oneArchive = picked.singleOrNull()?.let { it.isFile && it.extension.lowercase() in Ops.archiveExts } == true
+    OptionSheet(moreSheet, if (picked.size == 1) picked[0].name else "${picked.size} öğe", listOf(
+        SheetOption("Paylaş", "Başka bir uygulamaya gönder", false) { moreSheet = false; shareFiles(ctx, picked)?.let(::say) },
+        SheetOption(if (oneArchive) "Buraya çıkar" else "ZIP olarak sıkıştır", if (oneArchive) "Arşivin adıyla yeni bir klasöre" else "Bu klasörde yeni bir arşiv oluşturur", false) { moreSheet = false; zipOrUnzip(picked) },
+        SheetOption("Yeniden adlandır", if (picked.size > 1) "Sırayla numaralanır: Ad 001, Ad 002 …" else "Yeni bir ad ver", false) {
+            moreSheet = false; selected = emptySet()
+            dialog = if (picked.size == 1) Dlg.Rename(picked[0]) else Dlg.BatchRename(picked)
+        },
+    )) { moreSheet = false }
 
     val ca = clashAsk
     OptionSheet(ca != null, "Aynı adda öğe var", listOf(
@@ -565,6 +587,22 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             body = "Çöp kutusuna taşınır, istersen geri alabilirsin.",
             confirm = "Sil", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; deleteNow(g.files) }
+        is Dlg.BatchRename -> AppDialog(
+            title = "${g.files.size} öğeyi yeniden adlandır", body = "Öğeler listedeki sırayla numaralanır: Ad 001, Ad 002 … Uzantılar korunur.",
+            input = "", confirm = "Adlandır", onDismiss = { dialog = null },
+        ) { name ->
+            try {
+                val out = Ops.batchRename(g.files, name)
+                g.files.forEachIndexed { i, f -> prefs.moveFavorite(f.path, out[i].path) }
+                dialog = null; refresh++; say("${out.size} öğe yeniden adlandırıldı")
+            } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
+        }
+        is Dlg.ArcPassword -> AppDialog(
+            title = if (g.wrong) "Şifre tutmadı" else "Arşiv şifreli", body = "${g.file.name} için şifreyi gir.",
+            input = "", secret = true, confirm = "Aç", onDismiss = { dialog = null },
+        ) { pw ->
+            if (pw.isNotEmpty()) { arcPw = arcPw + (g.file.path to pw); dialog = null; g.retry?.invoke() }
+        }
         is Dlg.Rename -> AppDialog(title = "Yeniden adlandır", input = g.file.name, confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
             if (name.trim() == g.file.name) { dialog = null; return@AppDialog }
             try { val nf = Ops.rename(g.file, name); prefs.moveFavorite(g.file.path, nf.path); dialog = null; detail = null; refresh++ } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
@@ -632,26 +670,27 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         val destParent = if (a.path.startsWith(ctx.cacheDir.path)) File(internalRoot, "Download/Raf") else a.parentFile ?: File(internalRoot, "Download/Raf")
         key(a.path) {
             ArchiveScreen(
-                archive = a, backEnabled = viewer == null && stream == null,
+                archive = a, password = arcPw[a.path], backEnabled = viewer == null && stream == null,
+                onPassword = { wrong -> dialog = Dlg.ArcPassword(a, wrong, null) },
                 onClose = { arcs = arcs.dropLast(1) },
                 onOpen = { e ->
-                    runJob("Açılıyor") { prog ->
+                    arcJob(a, "Açılıyor") { pw, prog ->
                         val out = File(ctx.cacheDir, "arsiv/${System.nanoTime()}")
-                        Arc.extract(a, setOf(e.path), e.parent, out, prog)
+                        Arc.extract(a, setOf(e.path), e.parent, out, pw, prog)
                         openAny(File(out, e.name))
                     }
                 },
                 onExtract = { paths, base ->
-                    runJob("Çıkarılıyor") { prog ->
-                        val n = Arc.extract(a, paths, base, destParent, prog)
+                    arcJob(a, "Çıkarılıyor") { pw, prog ->
+                        val n = Arc.extract(a, paths, base, destParent, pw, prog)
                         say("$n öğe ${destParent.name} klasörüne çıkarıldı")
                     }
                 },
                 onExtractAll = { top ->
-                    runJob("Çıkarılıyor") { prog ->
+                    arcJob(a, "Çıkarılıyor") { pw, prog ->
                         destParent.mkdirs()
                         val dir = File(destParent, Ops.uniqueName(destParent, a.nameWithoutExtension))
-                        try { Arc.extract(a, top, "", dir, prog) } catch (e: Exception) { dir.deleteRecursively(); throw e }
+                        try { Arc.extract(a, top, "", dir, pw, prog) } catch (e: Exception) { dir.deleteRecursively(); throw e }
                         say("${dir.name} klasörüne çıkarıldı")
                     }
                 },
@@ -687,6 +726,8 @@ private sealed class Dlg {
     data class Delete(val files: List<File>) : Dlg()
     data class Rename(val file: File) : Dlg()
     data object NewFolder : Dlg()
+    data class BatchRename(val files: List<File>) : Dlg()
+    data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()
     data object EmptyTrash : Dlg()
     data class RemoveNet(val conn: NetConn) : Dlg()

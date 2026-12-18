@@ -22,6 +22,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.clickable
@@ -245,7 +248,7 @@ fun JobCard(text: String?, progress: Float) {
 @Composable
 fun AppDialog(
     title: String, body: String? = null, input: String? = null,
-    confirm: String, danger: Boolean = false, onDismiss: () -> Unit, onOk: (String) -> Unit,
+    confirm: String, danger: Boolean = false, secret: Boolean = false, onDismiss: () -> Unit, onOk: (String) -> Unit,
 ) {
     var value by remember { mutableStateOf(TextFieldValue(input ?: "", TextRange(0, (input ?: "").substringBeforeLast('.', input ?: "").length))) }
     val focus = remember { FocusRequester() }
@@ -259,7 +262,8 @@ fun AppDialog(
                         value, { value = it }, singleLine = true,
                         textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
                         cursorBrush = SolidColor(C.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text),
                         keyboardActions = KeyboardActions(onDone = { onOk(value.text) }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )

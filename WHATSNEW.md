@@ -1,3 +1,3 @@
-- Arşivler uygulama içinde açılır: ZIP, RAR ya da 7Z dosyasına dokun, içinde klasör gibi gezin
-- Arşivdeki dosyaya dokununca çıkarmadan açılır (resim, PDF, video, metin…)
-- Basılı tutup seçerek yalnızca istediklerini çıkar ya da "Tümünü çıkar" de; var olan dosyaların üzerine yazılmaz
+- Şifreli arşivler: şifreli ZIP, RAR ve 7Z açılır; şifre sorulur, yanlışsa yeniden sorulur
+- Toplu yeniden adlandırma: birden çok öğe seç, Diğer > Yeniden adlandır; "Ad 001, Ad 002 …" diye numaralanır
+- Seçim çubuğu sadeleşti: Kopyala, Taşı, Sil ve Diğer (Paylaş, Sıkıştır/Çıkar, Yeniden adlandır)

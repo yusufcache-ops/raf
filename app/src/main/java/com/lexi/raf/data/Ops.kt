@@ -1,9 +1,5 @@
 package com.lexi.raf.data
 
-import com.github.junrar.Archive
-import com.github.junrar.exception.RarException
-import org.apache.commons.compress.PasswordRequiredException
-import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -139,67 +135,45 @@ object Ops {
     val archiveExts = setOf("zip", "rar", "7z")
 
     /** Arşivi (ZIP, RAR, 7Z) yanındaki yeni bir klasöre çıkarır; yarım kalırsa oluşturduğu klasörü temizler. */
-    fun extract(archive: File, progress: (Float) -> Unit): File = when (archive.extension.lowercase(java.util.Locale.ROOT)) {
-        "rar" -> intoNewDir(archive) { dir -> unrar(archive, dir, progress) }
-        "7z" -> intoNewDir(archive) { dir -> un7z(archive, dir, progress) }
-        else -> unzip(archive, progress)
-    }
-
-    private fun intoNewDir(archive: File, block: (File) -> Unit): File {
+    fun extract(archive: File, password: String? = null, progress: (Float) -> Unit): File {
+        val top = Arc.children(Arc.list(archive, password), "").map { it.path }.toSet()
         val parent = archive.parentFile!!
         val dir = File(parent, uniqueName(parent, archive.nameWithoutExtension))
         if (!dir.mkdirs()) throw IOException("Klasör oluşturulamadı")
-        try { block(dir) } catch (e: Exception) { dir.deleteRecursively(); throw e }
+        try { Arc.extract(archive, top, "", dir, password, progress) } catch (e: Exception) { dir.deleteRecursively(); throw e }
         return dir
     }
 
-    private fun unrar(rar: File, dir: File, progress: (Float) -> Unit) {
-        try {
-            Archive(rar).use { a ->
-                if (a.isEncrypted) throw IOException("Şifreli arşivler desteklenmiyor")
-                val headers = a.fileHeaders
-                val total = headers.sumOf { it.fullUnpackSize }.coerceAtLeast(1)
-                var done = 0L
-                for (h in headers) {
-                    if (h.isEncrypted) throw IOException("Şifreli arşivler desteklenmiyor")
-                    val out = File(dir, h.fileName.replace('\\', '/'))
-                    if (!isInside(out, dir)) throw IOException("Arşivde güvensiz yol var")
-                    if (h.isDirectory) out.mkdirs() else {
-                        out.parentFile?.mkdirs()
-                        out.outputStream().use { a.extractFile(h, it) }
-                        done += h.fullUnpackSize; progress((done.toFloat() / total).coerceAtMost(1f))
-                    }
-                }
-            }
-        } catch (e: RarException) {
-            throw IOException("RAR açılamadı: dosya bozuk ya da biçimi desteklenmiyor")
-        }
-        progress(1f)
+    /** Toplu adlandırmada bir öğenin yeni adı: "Tatil 007.jpg" (uzantı korunur, klasörde uzantı aranmaz). */
+    fun numbered(name: String, isDir: Boolean, base: String, n: Int, width: Int): String {
+        val dot = name.lastIndexOf('.')
+        val ext = if (!isDir && dot > 0) name.substring(dot) else ""
+        return "${base.trim()} ${n.toString().padStart(width, '0')}$ext"
     }
 
-    private fun un7z(archive: File, dir: File, progress: (Float) -> Unit) {
+    /** Öğeleri verilen sırayla "Ad 001", "Ad 002" … diye adlandırır. Hiçbir şeyin üzerine yazmaz; hata olursa geri alır. */
+    fun batchRename(files: List<File>, base: String): List<File> {
+        val b = base.trim()
+        require(b.isNotEmpty() && !b.contains('/')) { "Geçersiz ad" }
+        val width = maxOf(3, files.size.toString().length)
+        val targets = files.mapIndexed { i, f -> File(f.parentFile, numbered(f.name, f.isDirectory, b, i + 1, width)) }
+        val sources = files.map { it.path }.toSet()
+        targets.firstOrNull { it.exists() && it.path !in sources }?.let { throw IOException("${it.name} zaten var") }
+        // İki aşama: önce geçici adlar (kaynaklar birbirinin hedefi olabilir), sonra asıl adlar
+        val stamp = System.nanoTime()
+        val temps = ArrayList<File>()
         try {
-            SevenZFile.builder().setFile(archive).get().use { z ->
-                val total = z.entries.sumOf { it.size }.coerceAtLeast(1)
-                var done = 0L
-                val buf = ByteArray(256 * 1024)
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val out = File(dir, e.name)
-                    if (!isInside(out, dir)) throw IOException("Arşivde güvensiz yol var")
-                    if (e.isDirectory) out.mkdirs() else {
-                        out.parentFile?.mkdirs()
-                        out.outputStream().use { o ->
-                            while (true) { val n = z.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; progress((done.toFloat() / total).coerceAtMost(1f)) }
-                        }
-                        if (e.hasLastModifiedDate) out.setLastModified(e.lastModifiedDate.time)
-                    }
-                }
+            files.forEachIndexed { i, f ->
+                val t = File(f.parentFile, ".raf-ad-$stamp-$i")
+                if (!f.renameTo(t)) throw IOException("${f.name} yeniden adlandırılamadı")
+                temps += t
             }
-        } catch (e: PasswordRequiredException) {
-            throw IOException("Şifreli arşivler desteklenmiyor")
+            temps.forEachIndexed { i, t -> if (!t.renameTo(targets[i])) throw IOException("${files[i].name} yeniden adlandırılamadı") }
+        } catch (e: Exception) {
+            temps.forEachIndexed { i, t -> if (t.exists()) t.renameTo(files[i]) else if (targets[i].exists() && !files[i].exists()) targets[i].renameTo(files[i]) }
+            throw e
         }
-        progress(1f)
+        return targets
     }
 
     /** ZIP'i yanındaki yeni bir klasöre çıkarır ("Arşiv.zip" -> "Arşiv/"). */

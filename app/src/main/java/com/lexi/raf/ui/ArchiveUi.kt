@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lexi.raf.data.Arc
 import com.lexi.raf.data.ArcEntry
+import com.lexi.raf.data.ArcPasswordException
 import com.lexi.raf.data.dateText
 import com.lexi.raf.data.extOf
 import com.lexi.raf.sizeText
@@ -37,7 +38,8 @@ import java.io.File
 /** Arşivin içinde klasör gibi gezinme: dosyaya dokununca açılır, seçilenler ya da tümü çıkarılır. */
 @Composable
 fun ArchiveScreen(
-    archive: File, backEnabled: Boolean,
+    archive: File, password: String?, backEnabled: Boolean,
+    onPassword: (wrong: Boolean) -> Unit,
     onClose: () -> Unit,
     onOpen: (ArcEntry) -> Unit,
     onExtract: (paths: Set<String>, base: String) -> Unit,
@@ -48,9 +50,13 @@ fun ArchiveScreen(
     var dir by rememberSaveable(archive.path) { mutableStateOf("") }
     var selected by remember(archive) { mutableStateOf<Set<String>>(emptySet()) }
 
-    LaunchedEffect(archive) {
-        val r = withContext(Dispatchers.IO) { runCatching { Arc.list(archive) } }
-        r.onSuccess { all = it }.onFailure { error = it.message?.takeIf { m -> m.isNotBlank() } ?: "Arşiv açılamadı" }
+    var locked by remember(archive) { mutableStateOf<Boolean?>(null) } // null: kilitli değil; true: girilen şifre tutmadı
+    LaunchedEffect(archive, password) {
+        val r = withContext(Dispatchers.IO) { runCatching { Arc.list(archive, password) } }
+        r.onSuccess { all = it; locked = null }.onFailure {
+            if (it is ArcPasswordException) { locked = it.wrong; onPassword(it.wrong) }
+            else error = it.message?.takeIf { m -> m.isNotBlank() } ?: "Arşiv açılamadı"
+        }
     }
 
     fun up() { if (selected.isNotEmpty()) selected = emptySet() else if (dir.isEmpty()) onClose() else dir = dir.substringBeforeLast('/', "") }
@@ -72,6 +78,7 @@ fun ArchiveScreen(
             val err = error
             when {
                 err != null -> EmptyState(Ic.warn, C.danger, "Arşiv açılamadı", err)
+                locked != null -> EmptyState(Ic.warn, C.accent, "Bu arşiv şifreli", "İçini görmek için şifreyi gir.", "Şifre gir") { onPassword(locked == true) }
                 items == null -> Text("Açılıyor…", style = T.small, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
                 items.isEmpty() -> EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Arşivin bu bölümünde öğe yok.")
                 else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

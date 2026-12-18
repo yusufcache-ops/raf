@@ -1,6 +1,7 @@
 package com.lexi.raf
 
 import com.lexi.raf.data.Arc
+import com.lexi.raf.data.ArcPasswordException
 import com.lexi.raf.data.Clash
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
@@ -161,9 +162,15 @@ class RafTest {
             assertEquals(n.removeSuffix(".rar"), out.name)
             assertEquals("file1", File(out, "FILE1.TXT").readText().trim()); assertEquals("file2", File(out, "FILE2.TXT").readText().trim())
         }
-        val enc = runCatching { Ops.extract(fixture("ornek-sifreli.rar", root)) {} }.exceptionOrNull()
-        assertEquals("Şifreli arşivler desteklenmiyor", enc?.message)
-        assertTrue(!File(root, "ornek-sifreli").exists()) // yarım kalan klasör temizlenir
+        // Şifreli RAR (4 ve 5): şifresiz "şifre gerekli", yanlış şifre "tutmadı", doğru şifreyle açılır
+        for (n in listOf("ornek-sifreli.rar", "ornek-sifreli5.rar")) {
+            val rar = fixture(n, root)
+            assertEquals(false, (runCatching { Ops.extract(rar) {} }.exceptionOrNull() as ArcPasswordException).wrong)
+            assertEquals(true, (runCatching { Ops.extract(rar, "yanlis") {} }.exceptionOrNull() as ArcPasswordException).wrong)
+            assertTrue(!File(root, n.removeSuffix(".rar")).exists()) // yarım kalan klasör temizlenir
+            val out = Ops.extract(rar, "junrar") {}
+            assertEquals("file1", File(out, "file1.txt").readText().trim())
+        }
 
         val z = File(root, "Paket.7z")
         org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(z).use { o ->
@@ -200,7 +207,7 @@ class RafTest {
         assertEquals("bb", File(dest, "resimler/tatil/b.txt").readText()); assertEquals("a", File(dest, "resimler/a.txt").readText())
         // RAR ve 7Z listeleme
         assertEquals(listOf("FILE1.TXT", "FILE2.TXT"), Arc.children(Arc.list(fixture("ornek-rar5.rar", root)), "").map { it.name })
-        assertEquals("Şifreli arşivler desteklenmiyor", runCatching { Arc.list(fixture("ornek-sifreli.rar", root)) }.exceptionOrNull()?.message)
+        assertTrue(runCatching { Arc.list(fixture("ornek-sifreli.rar", root)) }.exceptionOrNull() is ArcPasswordException)
         val s7 = File(root, "Paket.7z")
         org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(s7).use { o ->
             for ((name, text) in listOf("a.txt" to "merhaba", "alt/b.txt" to "dünya")) {
@@ -212,6 +219,48 @@ class RafTest {
         val d7 = File(root, "d7")
         assertEquals(1, Arc.extract(s7, setOf("alt/b.txt"), "alt", d7) {})
         assertEquals("dünya", File(d7, "b.txt").readText())
+    }
+
+    @Test fun sifreliZipVe7z() {
+        val root = tmp(); val src = File(root, "gizli.txt").apply { writeText("çok gizli") }
+        // Şifreli ZIP (AES) — zip4j ile oluşturulur
+        val zip = File(root, "Kasa.zip")
+        net.lingala.zip4j.ZipFile(zip, "parola".toCharArray()).use { z ->
+            z.addFile(src, net.lingala.zip4j.model.ZipParameters().apply { isEncryptFiles = true; encryptionMethod = net.lingala.zip4j.model.enums.EncryptionMethod.AES })
+        }
+        // Şifreli 7Z (içerik şifreli)
+        val s7 = File(root, "Kasa7.7z")
+        org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(s7, "parola".toCharArray()).use { o ->
+            val e = org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry(); e.name = "gizli.txt"
+            o.putArchiveEntry(e); o.write("çok gizli".toByteArray()); o.closeArchiveEntry()
+        }
+        for (a in listOf(zip, s7)) {
+            val need = runCatching { Arc.extract(a, setOf("gizli.txt"), "", File(root, "c0-${a.name}")) {} }.exceptionOrNull()
+            assertTrue("${a.name}: $need", need is ArcPasswordException && !need.wrong)
+            val wrong = runCatching { Arc.extract(a, setOf("gizli.txt"), "", File(root, "c1-${a.name}"), "yanlis") {} }.exceptionOrNull()
+            assertTrue("${a.name}: $wrong", wrong is ArcPasswordException && wrong.wrong)
+            val out = File(root, "c2-${a.name}")
+            assertEquals(1, Arc.extract(a, setOf("gizli.txt"), "", out, "parola") {})
+            assertEquals("çok gizli", File(out, "gizli.txt").readText())
+            assertEquals(listOf("gizli.txt"), Arc.children(Arc.list(a, "parola"), "").map { it.name })
+        }
+        // Şifresiz ZIP bundan etkilenmez
+        val plain = File(root, "Acik.zip"); Ops.zip(listOf(src), plain) {}
+        assertEquals("çok gizli", File(Ops.extract(plain) {}, "gizli.txt").readText())
+    }
+
+    @Test fun topluAdlandir() {
+        val d = tmp()
+        val files = listOf("b.jpg", "a.png", "Tatil 001.jpg", "klasor.v2").map { File(d, it) }
+        files.take(3).forEach { it.writeText(it.name) }; files[3].mkdirs()
+        val out = Ops.batchRename(files, "Tatil")
+        assertEquals(listOf("Tatil 001.jpg", "Tatil 002.png", "Tatil 003.jpg", "Tatil 004"), out.map { it.name })
+        assertEquals("b.jpg", File(d, "Tatil 001.jpg").readText()); assertEquals("Tatil 001.jpg", File(d, "Tatil 003.jpg").readText())
+        assertTrue(File(d, "Tatil 004").isDirectory)
+        // Hedef ad başka bir dosyaya aitse hiçbir şey değişmez
+        val x = File(d, "x.txt").apply { writeText("x") }; File(d, "Yeni 001.txt").writeText("dokunma")
+        assertTrue(runCatching { Ops.batchRename(listOf(x), "Yeni") }.isFailure)
+        assertTrue(x.exists()); assertEquals("dokunma", File(d, "Yeni 001.txt").readText())
     }
 
     @Test fun agYardimcilari() {
