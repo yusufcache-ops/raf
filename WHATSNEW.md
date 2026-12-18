@@ -1,2 +1,1 @@
-- Klasöre girerken liste sağdan, geri çıkarken soldan kayarak geliyor (Ayarlar > Animasyonlar kapalıysa anında)
-- "Depolama neredeyse dolu" kartı doğrudan Yer aç'ı açıyor
+- Ana sayfadaki depolama özetinin köşelerde kesilen yazı ve çubuğu düzeltildi

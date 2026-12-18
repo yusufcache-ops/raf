@@ -196,7 +196,7 @@ private fun StorageCard(v: Volume, stats: MediaStats?, onClick: () -> Unit) {
     val other = (v.used / total - img - vid - doc).coerceAtLeast(0f)
     val freeLow = v.free < v.total / 10
     Column(
-        Modifier.fillMaxWidth().tap(20.dp, onClick).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().tap(0.dp, onClick).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {
