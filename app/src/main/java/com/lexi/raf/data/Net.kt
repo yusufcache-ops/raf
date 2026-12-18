@@ -49,6 +49,9 @@ interface RemoteFs : Closeable {
     fun mkdir(path: String)
     fun read(path: String, block: (InputStream) -> Unit)
     fun write(path: String, block: (OutputStream) -> Unit)
+    /** Kalıcı olarak siler; klasörler içindekilerle birlikte silinir. */
+    fun delete(path: String, isDir: Boolean)
+    fun rename(from: String, to: String)
 }
 
 fun joinPath(dir: String, name: String): String = if (dir.isEmpty()) name else "$dir/$name"

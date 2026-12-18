@@ -28,6 +28,8 @@ import com.lexi.raf.ui.NetFormDialog
 import com.lexi.raf.ui.RemoteScreen
 import com.lexi.raf.data.NetConn
 import com.lexi.raf.data.NetOps
+import com.lexi.raf.data.RemoteEntry
+import com.lexi.raf.data.joinPath
 import com.lexi.raf.data.netError
 import com.lexi.raf.data.openFs
 import java.io.IOException
@@ -342,6 +344,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                         }
                     },
                     onCancelClip = { clip = null },
+                    onDelete = { dirPath, entries -> if (entries.isNotEmpty()) dialog = Dlg.NetDelete(nc, dirPath, entries) },
+                    onRename = { dirPath, e -> dialog = Dlg.NetRename(nc, dirPath, e) },
+                    onMkdir = { dirPath -> dialog = Dlg.NetMkdir(nc, dirPath) },
                     backEnabled = viewer == null,
                 )
             } else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
@@ -533,6 +538,46 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             title = "${g.items[0].name} kalıcı olarak silinsin mi?", body = "Bu işlem geri alınamaz.",
             confirm = "Kalıcı sil", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; runJob("Siliniyor") { Trash.purge(g.items); say("Kalıcı olarak silindi") } }
+        is Dlg.NetDelete -> AppDialog(
+            title = if (g.entries.size == 1) "${g.entries[0].name} silinsin mi?" else "${g.entries.size} öğe silinsin mi?",
+            body = "Sunucudan kalıcı olarak silinir. Ağda çöp kutusu yok, bu işlem geri alınamaz.",
+            confirm = "Kalıcı sil", danger = true, onDismiss = { dialog = null },
+        ) {
+            dialog = null
+            netJob("Siliniyor") { prog ->
+                openFs(g.conn).use { fs -> g.entries.forEachIndexed { i, e -> fs.delete(joinPath(g.dir, e.name), e.isDir); prog((i + 1f) / g.entries.size) } }
+                say(if (g.entries.size == 1) "${g.entries[0].name} silindi" else "${g.entries.size} öğe silindi")
+            }
+        }
+        is Dlg.NetRename -> AppDialog(title = "Yeniden adlandır", input = g.entry.name, confirm = "Kaydet", onDismiss = { dialog = null }) { raw ->
+            val name = raw.trim()
+            when {
+                name == g.entry.name -> dialog = null
+                name.isEmpty() || name.contains('/') || name.contains('\\') -> say("Geçersiz ad")
+                else -> {
+                    dialog = null
+                    netJob("Yeniden adlandırılıyor") {
+                        openFs(g.conn).use { fs ->
+                            if (fs.list(g.dir).any { it.name == name }) throw IOException("Bu adda bir öğe zaten var")
+                            fs.rename(joinPath(g.dir, g.entry.name), joinPath(g.dir, name))
+                        }
+                    }
+                }
+            }
+        }
+        is Dlg.NetMkdir -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { raw ->
+            val name = raw.trim()
+            if (name.isEmpty() || name.contains('/') || name.contains('\\')) say("Geçersiz ad")
+            else {
+                dialog = null
+                netJob("Klasör oluşturuluyor") {
+                    openFs(g.conn).use { fs ->
+                        if (fs.list(g.dir).any { it.name == name }) throw IOException("Bu adda bir öğe zaten var")
+                        fs.mkdir(joinPath(g.dir, name))
+                    }
+                }
+            }
+        }
         is Dlg.RemoveNet -> AppDialog(
             title = "${g.conn.title} kaldırılsın mı?", body = "Kayıtlı bağlantı ve şifresi silinir. Sunucudaki dosyalara dokunulmaz.",
             confirm = "Kaldır", danger = true, onDismiss = { dialog = null },
@@ -564,6 +609,9 @@ private sealed class Dlg {
     data class Purge(val items: List<Trash.Item>) : Dlg()
     data object EmptyTrash : Dlg()
     data class RemoveNet(val conn: NetConn) : Dlg()
+    data class NetDelete(val conn: NetConn, val dir: String, val entries: List<RemoteEntry>) : Dlg()
+    data class NetRename(val conn: NetConn, val dir: String, val entry: RemoteEntry) : Dlg()
+    data class NetMkdir(val conn: NetConn, val dir: String) : Dlg()
 }
 
 private fun uriOf(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)

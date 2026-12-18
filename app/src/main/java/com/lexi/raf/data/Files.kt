@@ -29,7 +29,7 @@ data class Entry(
     val ext: String get() = if (isDir) "" else extOf(name)
 }
 
-enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO }
+enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO, PDF }
 
 private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
 private val textExt = setOf("txt", "md", "log", "json", "xml", "csv", "ini", "conf", "cfg", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "srt", "gradle", "properties")
@@ -42,6 +42,7 @@ fun previewKind(name: String): PreviewKind? = when (name.substringAfterLast('.',
     in textExt -> PreviewKind.TEXT
     in videoExt -> PreviewKind.VIDEO
     in audioExt -> PreviewKind.AUDIO
+    "pdf" -> PreviewKind.PDF
     else -> null
 }
 

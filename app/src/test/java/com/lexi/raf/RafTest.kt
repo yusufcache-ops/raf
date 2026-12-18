@@ -12,6 +12,7 @@ import com.lexi.raf.data.NetConn
 import com.lexi.raf.data.NetOps
 import com.lexi.raf.data.NetType
 import com.lexi.raf.data.RemoteEntry
+import com.lexi.raf.data.joinPath
 import com.lexi.raf.data.netFromJson
 import com.lexi.raf.data.netProblem
 import com.lexi.raf.data.netToJson
@@ -137,7 +138,7 @@ class RafTest {
         assertEquals(PreviewKind.TEXT, previewKind("Notlar.txt"))
         assertEquals(PreviewKind.VIDEO, previewKind("Tatil.mp4"))
         assertEquals(PreviewKind.AUDIO, previewKind("ses.mp3"))
-        assertNull(previewKind("Sözleşme.pdf")); assertNull(previewKind("README"))
+        assertEquals(PreviewKind.PDF, previewKind("Sözleşme.pdf")); assertNull(previewKind("README")); assertNull(previewKind("Tablo.xlsx"))
     }
 
     @Test fun apkAdi() {
@@ -192,6 +193,12 @@ class RafTest {
                 NetOps.download(fs, fs.home, fs.list(fs.home).filter { it.name == "not (2).txt" || it.name == "klasor" || it.name == "not.txt" }, back) {}
                 assertEquals("merhaba", File(back, "not.txt").readText())
                 assertEquals("yeni", File(back, "not (2).txt").readText()); assertEquals("ic", File(back, "klasor/ic.txt").readText())
+                // Yeniden adlandır, klasör aç, sil
+                fs.rename(joinPath(fs.home, "not (2).txt"), joinPath(fs.home, "eski not.txt"))
+                fs.mkdir(joinPath(fs.home, "Yeni klasör"))
+                fs.delete(joinPath(fs.home, "klasor"), true)
+                fs.delete(joinPath(fs.home, "not.txt"), false)
+                assertEquals(listOf("Belgeler", "Yeni klasör", "eski not.txt"), sortRemote(fs.list(fs.home)).map { it.name })
             }
         } finally { server.stop() }
     }

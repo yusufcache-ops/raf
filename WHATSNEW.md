@@ -1,4 +1,3 @@
-- Ağ konumları (Ana sayfa > Ağ konumları): aynı ağdaki bilgisayar paylaşımlarına (SMB) ve FTP sunucularına bağlan
-- Uzak klasörlerde gezin, dosyaya dokunarak aç, basılı tutup seçerek İndirilenler/Raf klasörüne indir
-- Yükleme: telefonda dosyaları seçip "Kopyala" de, ağ klasörüne gidip "Buraya yükle"ye bas
-- Şifreler cihazda şifreli saklanır
+- PDF önizleme: PDF dosyaları uygulama içinde sayfa sayfa açılır
+- Ağ konumlarında yeni klasör (+), yeniden adlandırma ve silme (seçince alttaki çubukta)
+- Ağdaki silme kalıcıdır: her seferinde onay istenir
