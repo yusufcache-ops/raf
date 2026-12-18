@@ -79,7 +79,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(C.fillDark, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ItemBadge(e.isDir, e.ext, size = 48.dp, name = e.name)
+                    ItemBadge(e.isDir, e.ext, size = 48.dp, name = e.name, file = if (e.isDir) null else e.file)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(e.name, style = T.h2.copy(fontSize = T.h2.fontSize * 18 / 16))
                         Text(typeLabel, style = T.small)

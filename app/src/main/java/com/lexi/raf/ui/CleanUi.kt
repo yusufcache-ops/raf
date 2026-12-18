@@ -73,7 +73,7 @@ fun CleanScreen(
                 Text(title, style = T.section, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
             }
             fun rows(list: List<File>, tag: String, meta: (File) -> String) = items(list, key = { "$tag:" + it.path }) { f ->
-                ItemRow(false, extOf(f.name), f.name, meta(f), selecting = true, selected = f.path in selected, onLong = { onOpen(f) }) { onToggle(f.path) }
+                ItemRow(false, extOf(f.name), f.name, meta(f), selecting = true, selected = f.path in selected, onLong = { onOpen(f) }, file = f) { onToggle(f.path) }
             }
             val dupes = result.dupes.flatMap { it.drop(1) }
             if (dupes.isNotEmpty()) { section("Yinelenen dosyalar"); rows(dupes, "d") { "${sizeText(it.length())} · ${where(it)}" } }

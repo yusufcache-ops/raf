@@ -153,7 +153,7 @@ fun BrowserScreen(
                                 verticalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ItemBadge(e.isDir, e.ext)
+                                    ItemBadge(e.isDir, e.ext, name = e.name, file = if (e.isDir) null else e.file)
                                     Box(Modifier.weight(1f))
                                     if (selecting) CheckDot(on)
                                     else Box(Modifier.size(44.dp).tap(22.dp) { onMore(e) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
@@ -172,7 +172,7 @@ fun BrowserScreen(
                         items(state.items, key = { it.file.path }) { e ->
                             ItemRow(
                                 e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
-                                onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path),
+                                onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path), file = if (e.isDir) null else e.file,
                             ) { onOpen(e) }
                         }
                     }

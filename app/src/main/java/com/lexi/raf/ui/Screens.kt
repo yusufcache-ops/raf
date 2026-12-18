@@ -171,7 +171,7 @@ fun SearchScreen(
                 }
             } else if (results != null) {
                 items(results, key = { it.file.path }) { e ->
-                    ItemRow(e.isDir, e.ext, e.name, e.file.parent?.substringAfterLast("/0/", e.file.parent ?: "")?.ifBlank { "Dahili depolama" } ?: "", onMore = { onMore(e) }) { onOpen(e) }
+                    ItemRow(e.isDir, e.ext, e.name, e.file.parent?.substringAfterLast("/0/", e.file.parent ?: "")?.ifBlank { "Dahili depolama" } ?: "", onMore = { onMore(e) }, file = if (e.isDir) null else e.file) { onOpen(e) }
                 }
                 if (results.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(top = 100.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

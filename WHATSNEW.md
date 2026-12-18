@@ -1,1 +1,3 @@
-- Çift panel kaldırıldı
+- Resim ve videolar listede küçük önizlemeyle görünüyor
+- APK dosyaları kendi uygulama ikonuyla görünüyor
+- Excel, Word, PDF gibi dosyalarda o türü açan uygulamanın ikonu görünüyor

@@ -90,7 +90,7 @@ fun StorageScreen(
                     big.isEmpty() -> Text("Dosya bulunamadı", style = T.small, modifier = Modifier.padding(8.dp))
                     else -> big.forEach { e ->
                         val where = e.file.parent?.substringAfterLast("/0/", "")?.ifBlank { "Dahili depolama" } ?: ""
-                        ItemRow(false, e.ext, e.name, "${sizeText(e.size)} · $where", onMore = { onMore(e) }) { onOpen(e) }
+                        ItemRow(false, e.ext, e.name, "${sizeText(e.size)} · $where", onMore = { onMore(e) }, file = e.file) { onOpen(e) }
                     }
                 }
             }
