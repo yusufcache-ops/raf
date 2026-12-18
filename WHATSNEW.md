@@ -1,3 +1,4 @@
-- Çift panel: Dosyalar'da başlığın yanındaki panel düğmesiyle aç; iki klasör aynı anda görünür (telefon yatayken yan yana)
-- Bir panelde öğeleri basılı tutarak seç, "Kopyala" ya da "Taşı" ile karşı paneldeki klasöre gönder
-- Kökteyken sol üstteki düğme birimler arasında geçer (dahili, SD kart, USB)
+- Ağ konumları (Ana sayfa > Ağ konumları): aynı ağdaki bilgisayar paylaşımlarına (SMB) ve FTP sunucularına bağlan
+- Uzak klasörlerde gezin, dosyaya dokunarak aç, basılı tutup seçerek İndirilenler/Raf klasörüne indir
+- Yükleme: telefonda dosyaları seçip "Kopyala" de, ağ klasörüne gidip "Buraya yükle"ye bas
+- Şifreler cihazda şifreli saklanır

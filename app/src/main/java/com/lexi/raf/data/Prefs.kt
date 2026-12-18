@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
 
 /** Kalıcı ayarlar; değişince arayüz kendiliğinden güncellenir. */
 class Prefs(ctx: Context) {
@@ -30,6 +31,19 @@ class Prefs(ctx: Context) {
 
     var askedNotif = sp.getBoolean("askedNotif", false); private set
     fun markAskedNotif() { askedNotif = true; sp.edit().putBoolean("askedNotif", true).apply() }
+
+    var nets by mutableStateOf(loadNets()); private set
+    private fun loadNets(): List<NetConn> = runCatching {
+        val a = JSONArray(sp.getString("nets", "[]"))
+        (0 until a.length()).mapNotNull { netFromJson(a.getJSONObject(it), Vault::open) }
+    }.getOrDefault(emptyList())
+    private fun storeNets(v: List<NetConn>) {
+        nets = v
+        val a = JSONArray(); v.forEach { a.put(netToJson(it, Vault.seal(it.pass))) }
+        sp.edit().putString("nets", a.toString()).apply()
+    }
+    fun saveNet(c: NetConn) = storeNets(if (nets.any { it.id == c.id }) nets.map { if (it.id == c.id) c else it } else nets + c)
+    fun removeNet(id: String) = storeNets(nets.filter { it.id != id })
 
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }

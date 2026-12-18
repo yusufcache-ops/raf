@@ -23,6 +23,14 @@ import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
 import com.lexi.raf.ui.AppsScreen
 import com.lexi.raf.ui.DualScreen
+import com.lexi.raf.ui.NetScreen
+import com.lexi.raf.ui.NetFormDialog
+import com.lexi.raf.ui.RemoteScreen
+import com.lexi.raf.data.NetConn
+import com.lexi.raf.data.NetOps
+import com.lexi.raf.data.netError
+import com.lexi.raf.data.openFs
+import java.io.IOException
 import com.lexi.raf.data.AppInfo
 import com.lexi.raf.data.installedApps
 import com.lexi.raf.data.apkFileName
@@ -163,6 +171,11 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var favOpen by rememberSaveable { mutableStateOf(false) }
     var appsOpen by rememberSaveable { mutableStateOf(false) }
     var dual by rememberSaveable { mutableStateOf(false) }
+    var netOpen by rememberSaveable { mutableStateOf(false) }
+    var netConn by remember { mutableStateOf<NetConn?>(null) }
+    var netMenu by remember { mutableStateOf<NetConn?>(null) }
+    var netForm by remember { mutableStateOf<NetConn?>(null) }
+    var netFormOpen by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
     var viewer by remember { mutableStateOf<File?>(null) }
@@ -228,6 +241,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         if (!ok) say("Önce süren işlemin bitmesini bekle")
     }
 
+    /** Ağ işi: hataları anlaşılır mesaja çevirir. */
+    fun netJob(label: String, block: suspend ((Float) -> Unit) -> Unit) =
+        runJob(label) { prog -> try { block(prog) } catch (e: Exception) { throw IOException(netError(e)) } }
+
     fun deleteNow(files: List<File>) {
         selected = emptySet(); detail = null
         runJob("Çöpe taşınıyor") {
@@ -274,10 +291,12 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             detail != null -> detail = null
             trashMenu != null -> trashMenu = null
             appMenu != null -> appMenu = null
+            netMenu != null -> netMenu = null
             clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
+            tab == Tab.HOME && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
             tab == Tab.HOME && appsOpen -> appsOpen = false
             tab == Tab.FILES && dual -> dual = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
@@ -286,7 +305,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -294,7 +313,38 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
-            Tab.HOME -> if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
+            Tab.HOME -> if (netOpen) {
+                val nc = netConn
+                if (nc == null) NetScreen(prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it })
+                else RemoteScreen(
+                    conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
+                    onBack = { netConn = null },
+                    onOpenFile = { dirPath, e ->
+                        netJob("Açılıyor") { prog ->
+                            val out = File(ctx.cacheDir, "ag").apply { deleteRecursively(); mkdirs() }
+                            openFs(nc).use { NetOps.download(it, dirPath, listOf(e), out, prog) }
+                            openAny(File(out, e.name))
+                        }
+                    },
+                    onDownload = { dirPath, entries ->
+                        netJob("İndiriliyor") { prog ->
+                            val n = openFs(nc).use { NetOps.download(it, dirPath, entries, File(internalRoot, "Download/Raf"), prog) }
+                            say("$n öğe İndirilenler/Raf klasörüne indirildi")
+                        }
+                    },
+                    onUpload = { dirPath ->
+                        clip?.let { cl ->
+                            clip = null
+                            netJob("Yükleniyor") { prog ->
+                                val n = openFs(nc).use { NetOps.upload(it, cl.files, dirPath, prog) }
+                                say("$n öğe yüklendi")
+                            }
+                        }
+                    },
+                    onCancelClip = { clip = null },
+                    backEnabled = viewer == null,
+                )
+            } else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (storageOpen) StorageScreen(
                 vol = vols.firstOrNull(), stats = stats, big = big,
                 onBack = { storageOpen = false },
@@ -310,6 +360,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 favCount = prefs.favorites.size,
                 onFavs = ::openFavs,
                 onApps = { appsOpen = true },
+                netCount = prefs.nets.size,
+                onNet = { netOpen = true },
                 onFile = { openAny(it) },
             )
             Tab.FILES -> if (dual) DualScreen(
@@ -365,6 +417,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     val c = clip
     when {
         tab == Tab.FILES && dual -> {}
+        tab == Tab.HOME && netOpen && netConn != null -> {}
         tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
             BarAction("Kopyala", Ic.copy) { clip = Clip(selectedFiles(), false); selected = emptySet(); say("Hedef klasöre gidip yapıştır") },
             BarAction("Taşı", Ic.move) { clip = Clip(selectedFiles(), true); selected = emptySet(); say("Hedef klasöre gidip taşı") },
@@ -396,6 +449,13 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         SheetOption("Değiştir", "Hedefteki öğenin üzerine yazılır", false) { ca?.let { paste(it.first, it.second, Clash.REPLACE) } },
         SheetOption("Atla", "Çakışan öğeler olduğu yerde kalır", false) { ca?.let { paste(it.first, it.second, Clash.SKIP) } },
     )) { clashAsk = null }
+
+    val nm = netMenu
+    OptionSheet(nm != null, nm?.title ?: "", listOf(
+        SheetOption("Düzenle", nm?.address ?: "", false) { netMenu = null; netForm = nm; netFormOpen = true },
+        SheetOption("Kaldır", "Kayıtlı bağlantı silinir; sunucudaki dosyalara dokunulmaz", false) { netMenu = null; nm?.let { dialog = Dlg.RemoveNet(it) } },
+    )) { netMenu = null }
+    if (netFormOpen) NetFormDialog(netForm, onDismiss = { netFormOpen = false }) { prefs.saveNet(it); netFormOpen = false }
 
     val am = appMenu
     OptionSheet(am != null, am?.label ?: "", listOf(
@@ -473,6 +533,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             title = "${g.items[0].name} kalıcı olarak silinsin mi?", body = "Bu işlem geri alınamaz.",
             confirm = "Kalıcı sil", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; runJob("Siliniyor") { Trash.purge(g.items); say("Kalıcı olarak silindi") } }
+        is Dlg.RemoveNet -> AppDialog(
+            title = "${g.conn.title} kaldırılsın mı?", body = "Kayıtlı bağlantı ve şifresi silinir. Sunucudaki dosyalara dokunulmaz.",
+            confirm = "Kaldır", danger = true, onDismiss = { dialog = null },
+        ) { dialog = null; prefs.removeNet(g.conn.id) }
         Dlg.EmptyTrash -> AppDialog(
             title = "Çöp kutusu boşaltılsın mı?", body = "${trashItems?.size ?: 0} öğe kalıcı olarak silinir. Bu işlem geri alınamaz.",
             confirm = "Boşalt", danger = true, onDismiss = { dialog = null },
@@ -499,6 +563,7 @@ private sealed class Dlg {
     data object NewFolder : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()
     data object EmptyTrash : Dlg()
+    data class RemoveNet(val conn: NetConn) : Dlg()
 }
 
 private fun uriOf(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)

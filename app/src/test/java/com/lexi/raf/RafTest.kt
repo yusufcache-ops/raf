@@ -6,6 +6,22 @@ import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
 import com.lexi.raf.data.PreviewKind
 import com.lexi.raf.data.previewKind
+import com.lexi.raf.data.FtpFs
+import com.lexi.raf.data.NetAuthException
+import com.lexi.raf.data.NetConn
+import com.lexi.raf.data.NetOps
+import com.lexi.raf.data.NetType
+import com.lexi.raf.data.RemoteEntry
+import com.lexi.raf.data.netFromJson
+import com.lexi.raf.data.netProblem
+import com.lexi.raf.data.netToJson
+import com.lexi.raf.data.sortRemote
+import com.lexi.raf.data.uniqueIn
+import org.mockftpserver.fake.FakeFtpServer
+import org.mockftpserver.fake.UserAccount
+import org.mockftpserver.fake.filesystem.DirectoryEntry
+import org.mockftpserver.fake.filesystem.FileEntry
+import org.mockftpserver.fake.filesystem.UnixFakeFileSystem
 import com.lexi.raf.data.apkFileName
 import com.lexi.raf.data.fold
 import com.lexi.raf.data.likeEscape
@@ -130,6 +146,54 @@ class RafTest {
         val d = tmp(); val src = File(d, "base.apk").apply { writeText("apk") }
         assertEquals("apk", Ops.copyFile(src, File(d, "cikti"), "X 1.apk") {}.readText())
         assertEquals("X 1 (2).apk", Ops.copyFile(src, File(d, "cikti"), "X 1.apk") {}.name)
+    }
+
+    @Test fun agYardimcilari() {
+        assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
+        assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))
+        assertEquals("b.txt", uniqueIn(setOf("a.txt"), "b.txt"))
+        assertNull(netProblem(NetType.SMB, "192.168.1.10", "445", "Belgeler"))
+        assertEquals("Paylaşım adı gerekli", netProblem(NetType.SMB, "192.168.1.10", "445", " "))
+        assertNull(netProblem(NetType.FTP, "nas.local", "21", ""))
+        assertEquals("Port 1 ile 65535 arasında olmalı", netProblem(NetType.FTP, "nas.local", "70000", ""))
+        val c = NetConn("7", NetType.SMB, "Ev", "192.168.1.10", 445, "Belgeler", "yusuf", "gizli")
+        val json = netToJson(c, "SIFRELI")
+        assertTrue(!json.toString().contains("gizli"))
+        assertEquals(c, netFromJson(json) { if (it == "SIFRELI") "gizli" else "" })
+        assertEquals("SMB · 192.168.1.10/Belgeler", c.address)
+        assertEquals(listOf("Zarf", "ağaç.txt", "bulut.txt"), sortRemote(listOf(RemoteEntry("bulut.txt", false, 1, 0), RemoteEntry("Zarf", true, 0, 0), RemoteEntry("ağaç.txt", false, 1, 0))).map { it.name })
+    }
+
+    @Test fun ftpListeIndirYukle() {
+        val server = FakeFtpServer().apply {
+            serverControlPort = 0
+            addUserAccount(UserAccount("yusuf", "gizli", "/home/yusuf"))
+            fileSystem = UnixFakeFileSystem().apply {
+                add(DirectoryEntry("/home/yusuf")); add(DirectoryEntry("/home/yusuf/Belgeler"))
+                add(FileEntry("/home/yusuf/not.txt", "merhaba")); add(FileEntry("/home/yusuf/Belgeler/rapor.txt", "rapor"))
+            }
+            start()
+        }
+        try {
+            val conn = NetConn("1", NetType.FTP, "", "127.0.0.1", server.serverControlPort, "", "yusuf", "gizli")
+            assertTrue(runCatching { FtpFs(conn.copy(pass = "yanlis")) }.exceptionOrNull() is NetAuthException)
+            FtpFs(conn).use { fs ->
+                assertEquals("home/yusuf", fs.home)
+                assertEquals(listOf("Belgeler", "not.txt"), sortRemote(fs.list(fs.home)).map { it.name })
+                val out = tmp()
+                NetOps.download(fs, fs.home, fs.list(fs.home), out) {}
+                assertEquals("merhaba", File(out, "not.txt").readText()); assertEquals("rapor", File(out, "Belgeler/rapor.txt").readText())
+                // Yükleme var olanın üzerine yazmaz: "(2)" eki alır
+                val src = tmp(); File(src, "not.txt").writeText("yeni"); File(src, "klasor").mkdirs(); File(src, "klasor/ic.txt").writeText("ic")
+                NetOps.upload(fs, listOf(File(src, "not.txt"), File(src, "klasor")), fs.home) {}
+                val names = fs.list(fs.home).map { it.name }.toSet()
+                assertTrue(names.containsAll(listOf("not.txt", "not (2).txt", "klasor")))
+                val back = tmp()
+                NetOps.download(fs, fs.home, fs.list(fs.home).filter { it.name == "not (2).txt" || it.name == "klasor" || it.name == "not.txt" }, back) {}
+                assertEquals("merhaba", File(back, "not.txt").readText())
+                assertEquals("yeni", File(back, "not (2).txt").readText()); assertEquals("ic", File(back, "klasor/ic.txt").readText())
+            }
+        } finally { server.stop() }
     }
 
     @Test fun aramaKatlama() {

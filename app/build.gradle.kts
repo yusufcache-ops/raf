@@ -54,6 +54,9 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isReturnDefaultValues = true }
+    packaging {
+        resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+    }
 }
 
 dependencies {
@@ -62,6 +65,9 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("com.hierynomus:smbj:0.13.0")        // SMB2/3 (Windows paylaşımları)
+    implementation("commons-net:commons-net:3.11.1")    // FTP
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.mockftpserver:MockFtpServer:3.1.0") // FTP kodunu sahte sunucuya karşı dener; APK'ya girmez
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma
 }

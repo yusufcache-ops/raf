@@ -50,6 +50,8 @@ fun HomeScreen(
     favCount: Int,
     onFavs: () -> Unit,
     onApps: () -> Unit,
+    netCount: Int,
+    onNet: () -> Unit,
     onFile: (File) -> Unit,
 ) {
     Column(
@@ -136,6 +138,15 @@ fun HomeScreen(
         ) {
             Glyph(Ic.grid, C.accent)
             Text("Uygulamalar", style = T.bodyM, modifier = Modifier.weight(1f))
+            Glyph(Ic.chevron, C.muted, size = 18.dp)
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onNet).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Glyph(IC_NET, C.accent)
+            Text("Ağ konumları", style = T.bodyM, modifier = Modifier.weight(1f))
+            if (netCount > 0) Text("$netCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
             Glyph(Ic.chevron, C.muted, size = 18.dp)
         }
         }
