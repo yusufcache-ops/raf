@@ -5,6 +5,17 @@ import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
 import android.media.MediaDataSource
 import android.media.MediaPlayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import com.lexi.raf.work.Player
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,11 +88,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Dahili önizleme (Claude Design · Önizleme): resim, metin, video ve ses. */
+/** Dahili önizleme (Claude Design · Önizleme): resim, metin, video, ses ve PDF. [images]: aynı klasördeki resimler (kaydırarak geçiş). */
 @Composable
-fun ViewerScreen(file: File, onBack: () -> Unit, onShare: () -> Unit, onOpenWith: () -> Unit) {
+fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (File) -> Unit, onOpenWith: (File) -> Unit, onSaved: () -> Unit) {
     val kind = previewKind(file.name)
     var failed by remember(file) { mutableStateOf(false) }
+    var asText by remember(file) { mutableStateOf(false) }
+    if (kind == PreviewKind.TEXT || asText) {
+        TextEditor(file, onBack = { if (asText && kind != PreviewKind.TEXT) asText = false else onBack() }, onShare = { onShare(file) }, onSaved = onSaved)
+        return
+    }
+    val gallery = kind == PreviewKind.IMAGE && images.size > 1 && images.any { it.path == file.path }
+    val pager = if (gallery) rememberPagerState(initialPage = images.indexOfFirst { it.path == file.path }.coerceAtLeast(0)) { images.size } else null
+    val cur = if (pager != null) images[pager.currentPage.coerceIn(0, images.lastIndex)] else file
     val typeLabel = when (kind) {
         PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; PreviewKind.PDF -> "PDF"; null -> "Dosya"
     }
@@ -93,19 +112,27 @@ fun ViewerScreen(file: File, onBack: () -> Unit, onShare: () -> Unit, onOpenWith
             ) {
                 RoundButton(Ic.back, onBack)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(file.name, style = T.h2.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("$typeLabel · ${sizeText(file.length())}", style = T.small)
+                    Text(cur.name, style = T.h2.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(typeLabel, sizeText(cur.length()), pager?.let { "${it.currentPage + 1} / ${images.size}" }).joinToString(" · "),
+                        style = T.small,
+                    )
                 }
-                RoundButton(Ic.share, onShare)
+                RoundButton(Ic.share, { onShare(cur) })
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                 when {
-                    failed || kind == null -> Fallback(file, onOpenWith)
-                    kind == PreviewKind.IMAGE -> ImagePreview(file) { failed = true }
-                    kind == PreviewKind.TEXT -> TextPreview(file) { failed = true }
+                    failed || kind == null -> Fallback(file, { onOpenWith(file) }) { asText = true }
+                    pager != null -> {
+                        var zoomed by remember { mutableStateOf(false) }
+                        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, beyondViewportPageCount = 1, key = { images[it].path }) { i ->
+                            ImagePreview(images[i], onZoom = { if (i == pager.currentPage) zoomed = it }) {}
+                        }
+                    }
+                    kind == PreviewKind.IMAGE -> ImagePreview(file, onZoom = {}) { failed = true }
                     kind == PreviewKind.VIDEO -> VideoPreview(file) { failed = true }
                     kind == PreviewKind.PDF -> PdfPreview(file) { failed = true }
-                    else -> AudioPreview(file) { failed = true }
+                    else -> AudioPreview(file)
                 }
             }
         }
@@ -113,10 +140,13 @@ fun ViewerScreen(file: File, onBack: () -> Unit, onShare: () -> Unit, onOpenWith
 }
 
 @Composable
-private fun Fallback(file: File, onOpenWith: () -> Unit) {
-    Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+private fun Fallback(file: File, onOpenWith: () -> Unit, onAsText: () -> Unit) {
+    Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ExtCard(file, "Bu dosya önizlenemiyor")
         AccentButton("Birlikte aç", onOpenWith, height = 48.dp)
+        Box(Modifier.height(48.dp).glass(16.dp).tap(16.dp, onAsText).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+            Text("Metin olarak aç", style = T.bodyM)
+        }
     }
 }
 
@@ -139,65 +169,66 @@ private fun decode(file: File): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.
     d.setTargetSampleSize(s)
 }
 
+/**
+ * İki parmakla yakınlaştırma; tek parmak yalnızca yakınlaştırılmışken kaydırır (aksi halde dokunuş
+ * üstteki sayfa geçişine kalır). Çift dokunuş büyütür ya da sıfırlar.
+ */
+fun Modifier.zoomGestures(key: Any, scale: () -> Float, onChange: (zoom: Float, pan: Offset) -> Unit, onDoubleTap: () -> Unit): Modifier = this
+    .pointerInput(key) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val ev = awaitPointerEvent()
+                val fingers = ev.changes.count { it.pressed }
+                if (fingers >= 2 || scale() > 1f) {
+                    onChange(ev.calculateZoom(), ev.calculatePan())
+                    ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+            } while (ev.changes.any { it.pressed })
+        }
+    }
+    .pointerInput(key) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+
 /** Resim: iki parmakla yakınlaştırma, çift dokunuşla büyüt/sıfırla. */
 @Composable
-private fun ImagePreview(file: File, onError: () -> Unit) {
+private fun ImagePreview(file: File, onZoom: (Boolean) -> Unit, onError: () -> Unit) {
     var bmp by remember(file) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(file) { mutableStateOf(false) }
     var scale by remember(file) { mutableFloatStateOf(1f) }
     var offset by remember(file) { mutableStateOf(Offset.Zero) }
     LaunchedEffect(file) {
         val b = withContext(Dispatchers.IO) { runCatching { decode(file) }.getOrNull() }
-        if (b == null) onError() else bmp = b.asImageBitmap()
+        if (b == null) { failed = true; onError() } else bmp = b.asImageBitmap()
     }
+    LaunchedEffect(scale > 1f) { onZoom(scale > 1f) }
     val img = bmp
-    if (img == null) Text("Yükleniyor…", style = T.small)
-    else Image(
-        img, contentDescription = file.name, contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize()
-            .pointerInput(file) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 6f)
-                    offset = if (scale == 1f) Offset.Zero else offset + pan
-                }
-            }
-            .pointerInput(file) {
-                detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
-            }
-            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
-    )
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        fun clamp(o: Offset, s: Float) = Offset(o.x.coerceIn(-w * (s - 1) / 2, w * (s - 1) / 2), o.y.coerceIn(-h * (s - 1) / 2, h * (s - 1) / 2))
+        when {
+            failed -> ExtCard(file, "Bu resim açılamadı")
+            img == null -> Text("Yükleniyor…", style = T.small)
+            else -> Image(
+                img, contentDescription = file.name, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+                    .zoomGestures(file, { scale }, { z, pan ->
+                        val s = (scale * z).coerceIn(1f, 6f)
+                        scale = s; offset = if (s == 1f) Offset.Zero else clamp(offset + pan, s)
+                    }) { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f }
+                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+            )
+        }
+    }
 }
 
-/** Metin: dosyanın ilk 200 KB'ı, satır satır. */
-@Composable
-private fun TextPreview(file: File, onError: () -> Unit) {
-    var lines by remember(file) { mutableStateOf<List<String>?>(null) }
-    var cut by remember(file) { mutableStateOf(false) }
-    LaunchedEffect(file) {
-        val max = 200 * 1024
-        val r = withContext(Dispatchers.IO) {
-            runCatching {
-                val buf = ByteArray(max)
-                var n = 0
-                file.inputStream().use { s -> while (n < max) { val k = s.read(buf, n, max - n); if (k < 0) break; n += k } }
-                String(buf, 0, n, Charsets.UTF_8).lines()
-            }.getOrNull()
-        }
-        if (r == null) onError() else { lines = r; cut = file.length() > max }
-    }
-    val ls = lines
-    if (ls == null) Text("Yükleniyor…", style = T.small)
-    else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 40.dp)) {
-        items(ls) { Text(it.ifEmpty { " " }, style = T.small.copy(color = C.soft, lineHeight = 19.sp)) }
-        if (cut) item { Text("Dosyanın yalnızca ilk kısmı gösteriliyor.", style = T.small, modifier = Modifier.padding(top = 16.dp)) }
-    }
-}
 
 /** PDF: sayfalar alt alta, görünen sayfalar sırayla çizilir. */
 @Composable
 private fun PdfPreview(file: File, onError: () -> Unit) {
     var renderer by remember(file) { mutableStateOf<PdfRenderer?>(null) }
     val lock = remember(file) { Mutex() }
-    val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }.coerceIn(320, 1600)
+    // Yakınlaştırınca da okunur kalsın diye ekran genişliğinin 1,5 katında çizilir
+    val widthPx = (with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() } * 3 / 2).coerceIn(480, 2000)
     DisposableEffect(file) {
         val r = runCatching { PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull()
         if (r == null) onError() else renderer = r
@@ -209,7 +240,19 @@ private fun PdfPreview(file: File, onError: () -> Unit) {
     }
     val r = renderer ?: return
     val count = remember(r) { r.pageCount }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var scale by remember(file) { mutableFloatStateOf(1f) }
+    var dx by remember(file) { mutableFloatStateOf(0f) }
+    val screenW = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    LazyColumn(
+        Modifier.fillMaxSize()
+            .zoomGestures(file, { scale }, { z, pan ->
+                scale = (scale * z).coerceIn(1f, 4f)
+                val lim = screenW * (scale - 1) / 2
+                dx = if (scale == 1f) 0f else (dx + pan.x).coerceIn(-lim, lim)
+            }) { if (scale > 1f) { scale = 1f; dx = 0f } else scale = 2f }
+            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = dx; transformOrigin = TransformOrigin(0.5f, 0f) },
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         items(count) { i ->
             var bmp by remember(file, i) { mutableStateOf<ImageBitmap?>(null) }
             LaunchedEffect(file, i) {
@@ -294,28 +337,22 @@ private fun VideoPreview(file: File, onError: () -> Unit) {
 }
 
 @Composable
-private fun AudioPreview(file: File, onError: () -> Unit) {
-    val mp = remember(file) { MediaPlayer() }
-    var ready by remember(file) { mutableStateOf(false) }
-    var playing by remember(file) { mutableStateOf(false) }
-    var duration by remember(file) { mutableIntStateOf(0) }
+private fun AudioPreview(file: File) {
+    val ctx = LocalContext.current
+    LaunchedEffect(file) { Player.play(ctx, file) }
+    val mine = Player.file?.path == file.path
     var pos by remember(file) { mutableIntStateOf(0) }
-    DisposableEffect(file) {
-        try {
-            mp.setDataSource(file.path)
-            mp.setOnPreparedListener { duration = it.duration; ready = true; it.start(); playing = true }
-            mp.setOnCompletionListener { playing = false; pos = duration }
-            mp.setOnErrorListener { _, _, _ -> onError(); true }
-            mp.prepareAsync()
-        } catch (_: Exception) { onError() }
-        onDispose { runCatching { mp.release() } }
-    }
-    LaunchedEffect(playing) { while (playing) { pos = runCatching { mp.currentPosition }.getOrDefault(pos); delay(250) } }
+    LaunchedEffect(mine, Player.playing) { while (true) { if (mine) pos = Player.position(); delay(250) } }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        ExtCard(file, if (ready) "Ses dosyası" else "Yükleniyor…")
-        MediaControls(pos, duration, playing,
-            onToggle = { if (ready) runCatching { if (mp.isPlaying) { mp.pause(); playing = false } else { mp.start(); playing = true } } },
-            onSeek = { f -> if (ready) runCatching { mp.seekTo((f * duration).toInt()); pos = (f * duration).toInt() } })
+        ExtCard(file, when { Player.error != null && mine -> Player.error!!; mine && Player.ready -> "Ses dosyası"; else -> "Yükleniyor…" })
+        val dur = if (mine) Player.duration else 0
+        MediaControls(pos, dur, mine && Player.playing,
+            onToggle = { if (mine) Player.toggle(ctx) else Player.play(ctx, file) },
+            onSeek = { f -> if (mine && Player.ready) { Player.seek((f * dur).toInt()); pos = (f * dur).toInt() } })
+        Text("Uygulamadan çıksan da çalmaya devam eder; bildirimden duraklatıp kapatabilirsin.", style = T.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Box(Modifier.align(Alignment.CenterHorizontally).height(44.dp).glass(22.dp).tap(22.dp) { Player.stop(ctx) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Text("Durdur", style = T.bodyM.copy(fontSize = 14.sp))
+        }
     }
 }
 

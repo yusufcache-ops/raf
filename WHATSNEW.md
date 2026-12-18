@@ -1,4 +1,5 @@
-- Wi-Fi ile paylaş (Ana sayfa): telefondaki dosyalara bilgisayarın tarayıcısından ulaş, indir ve yükle; kablo ve uygulama gerekmez
-- Etiketler: ⋮ panelinden öğelere renkli etiket ekle (Önemli, İş, Kişisel, Fatura, Sonra); ana sayfadan etikete göre listele
-- Dosya içinde arama: Arama'da "Dosya içinde"yi aç; metin, Word/Excel/PowerPoint ve PDF dosyalarının içinde arar
-- Şifreli ZIP, RAR ve 7Z açma; toplu yeniden adlandırma (Diğer > Yeniden adlandır)
+- Metin düzenleyici: metin dosyalarını aç, değiştir, kaydet; önizlenemeyen dosyaları "Metin olarak aç"
+- + düğmesi: yeni klasör ya da yeni metin dosyası oluştur
+- Resimlerde sağa sola kaydırarak klasördeki diğer resme geç
+- PDF'te iki parmakla yakınlaştırma, çift dokunuşla büyütme
+- Müzik arka planda çalar: uygulamadan çıksan da sürer, bildirimden duraklat ya da kapat

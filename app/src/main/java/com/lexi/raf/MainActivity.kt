@@ -41,6 +41,7 @@ import com.lexi.raf.data.RandomSource
 import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.ui.ArchiveScreen
 import com.lexi.raf.ui.ShareScreen
+import com.lexi.raf.data.TextFiles
 import com.lexi.raf.ui.TagColors
 import com.lexi.raf.data.TAG_NAMES
 import com.lexi.raf.data.ContentSearch
@@ -209,6 +210,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var stream by remember { mutableStateOf<StreamReq?>(null) }
     var arcPw by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // arşiv şifreleri yalnızca bellekte tutulur
     var moreSheet by remember { mutableStateOf(false) }
+    var createSheet by remember { mutableStateOf(false) }
+    var gallery by remember { mutableStateOf<List<File>>(emptyList()) }
     var arcs by remember { mutableStateOf<List<File>>(emptyList()) } // açık arşivler; iç içe arşivde sonuncusu görünür
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
@@ -289,7 +292,18 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun openAny(f: File) {
         when {
             f.extension.lowercase() in Ops.archiveExts -> arcs = arcs + f
-            previewKind(f.name) != null -> viewer = f
+            previewKind(f.name) == PreviewKind.IMAGE -> {
+                // Aynı klasördeki resimler arasında kaydırarak geçilebilsin
+                viewer = f; gallery = listOf(f)
+                scope.launch {
+                    gallery = withContext(Dispatchers.IO) {
+                        val all = listDir(f.parentFile ?: f, prefs.showHidden, prefs.sort).orEmpty()
+                            .filter { !it.isDir && previewKind(it.name) == PreviewKind.IMAGE }.map { it.file }
+                        if (all.any { it.path == f.path }) all else listOf(f)
+                    }
+                }
+            }
+            previewKind(f.name) != null -> { viewer = f; gallery = emptyList() }
             else -> openFile(ctx, f)?.let { say(it) }
         }
     }
@@ -367,6 +381,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             netMenu != null -> netMenu = null
             clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
+            createSheet -> createSheet = false
             moreSheet -> moreSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
@@ -380,7 +395,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -527,7 +542,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
     }
 
-    if (tab == Tab.FILES && !dual && category == null && !favOpen && tagOpen == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
+    if (tab == Tab.FILES && !dual && category == null && !favOpen && tagOpen == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { createSheet = true }
 
     JobCard(Jobs.text, Jobs.progress)
     Toast(toast) { toast?.undo?.invoke() }
@@ -546,6 +561,11 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             dialog = if (picked.size == 1) Dlg.Rename(picked[0]) else Dlg.BatchRename(picked)
         },
     )) { moreSheet = false }
+
+    OptionSheet(createSheet, "Oluştur", listOf(
+        SheetOption("Yeni klasör", "Bu klasörün içinde", false) { createSheet = false; dialog = Dlg.NewFolder },
+        SheetOption("Yeni metin dosyası", "Boş bir .txt dosyası oluşturup düzenleyicide açar", false) { createSheet = false; dialog = Dlg.NewText },
+    )) { createSheet = false }
 
     val ca = clashAsk
     OptionSheet(ca != null, "Aynı adda öğe var", listOf(
@@ -651,6 +671,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         Dlg.NewFolder -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
             try { Ops.mkdir(dir, name); dialog = null; refresh++ } catch (e: Exception) { say(e.message ?: "Klasör oluşturulamadı") }
         }
+        Dlg.NewText -> AppDialog(title = "Yeni metin dosyası", input = "Yeni not.txt", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
+            try { val f = TextFiles.create(dir, name); dialog = null; refresh++; viewer = f; gallery = emptyList() } catch (e: Exception) { say(e.message ?: "Dosya oluşturulamadı") }
+        }
         is Dlg.Purge -> AppDialog(
             title = "${g.items[0].name} kalıcı olarak silinsin mi?", body = "Bu işlem geri alınamaz.",
             confirm = "Kalıcı sil", danger = true, onDismiss = { dialog = null },
@@ -748,7 +771,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     }
 
     viewer?.let { f ->
-        ViewerScreen(f, onBack = { viewer = null }, onShare = { shareFiles(ctx, listOf(f))?.let { say(it) } }, onOpenWith = { openFile(ctx, f, chooser = true)?.let { say(it) } })
+        key(f.path) {
+            ViewerScreen(
+                f, gallery, onBack = { viewer = null },
+                onShare = { x -> shareFiles(ctx, listOf(x))?.let { say(it) } },
+                onOpenWith = { x -> openFile(ctx, x, chooser = true)?.let { say(it) } },
+                onSaved = { refresh++ },
+            )
+        }
     }
 
     val u = update
@@ -767,6 +797,7 @@ private sealed class Dlg {
     data class Delete(val files: List<File>) : Dlg()
     data class Rename(val file: File) : Dlg()
     data object NewFolder : Dlg()
+    data object NewText : Dlg()
     data class BatchRename(val files: List<File>) : Dlg()
     data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()

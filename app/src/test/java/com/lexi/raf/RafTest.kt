@@ -321,6 +321,22 @@ class RafTest {
         assertTrue(!ContentSearch.contains(File(d, "resim.jpg").apply { writeText("bütçe") }, "bütçe"))
     }
 
+    @Test fun metinDuzenle() {
+        val d = tmp()
+        val f = File(d, "notlar.txt").apply { writeBytes("\uFEFFbir\r\niki\r\nüç".toByteArray()) }
+        val l = com.lexi.raf.data.TextFiles.load(f)
+        assertEquals("bir\niki\nüç", l.text); assertEquals("\r\n", l.lineEnding); assertTrue(l.editable)
+        com.lexi.raf.data.TextFiles.save(f, l.text + "\ndört", l.lineEnding)
+        assertEquals("bir\r\niki\r\nüç\r\ndört", f.readText())
+        assertEquals(listOf("notlar.txt"), d.list()!!.toList()) // geçici dosya kalmaz
+        val big = File(d, "buyuk.log").apply { writeText("x".repeat(1024 * 1024 + 10)) }
+        val b = com.lexi.raf.data.TextFiles.load(big)
+        assertTrue(!b.editable); assertEquals(200 * 1024, b.text.length)
+        assertEquals("Yeni not.txt", com.lexi.raf.data.TextFiles.create(d, "Yeni not").name)
+        assertEquals("Yeni not (2).txt", com.lexi.raf.data.TextFiles.create(d, "Yeni not.txt").name)
+        assertEquals("ayar.json", com.lexi.raf.data.TextFiles.create(d, "ayar.json").name)
+    }
+
     @Test fun agYardimcilari() {
         assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
         assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))
