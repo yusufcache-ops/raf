@@ -679,6 +679,7 @@ private fun App(
                 vols = vols, stats = stats,
                 onSearch = { tab = Tab.SEARCH },
                 onStorage = { storageOpen = true },
+                onClean = { cleanOpen = true },
                 onVolume = { openDir(it.root) },
                 onCategory = ::openCategory,
                 favCount = prefs.favorites.size,
@@ -702,6 +703,8 @@ private fun App(
                 },
                 onDelete = ::askDelete,
             ) else BrowserScreen(
+                navKey = if (tagOpen != null) "#etiket$tagOpen" else if (favOpen) "#favori" else category?.let { "#" + it.name } ?: dir.path,
+                animate = prefs.anim,
                 tagDots = { path -> prefs.tags[path].orEmpty().sorted().map { TagColors[it] } },
                 onDual = if (category == null && !favOpen && tagOpen == null) ({ selected = emptySet(); clip = null; dual = true }) else null,
                 title = if (tagOpen != null) prefs.tagNames[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,

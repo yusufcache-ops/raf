@@ -50,6 +50,7 @@ fun HomeScreen(
     stats: MediaStats?,
     onSearch: () -> Unit,
     onStorage: () -> Unit,
+    onClean: () -> Unit = onStorage,
     onVolume: (Volume) -> Unit,
     onCategory: (Category) -> Unit,
     favCount: Int,
@@ -78,7 +79,7 @@ fun HomeScreen(
         if (internal != null && internal.free < internal.total / 10) {
             Row(
                 Modifier.fillMaxWidth().glass(18.dp, fill = C.dangerBg, line = C.dangerLine)
-                    .tap(18.dp, onStorage).padding(horizontal = 16.dp, vertical = 14.dp),
+                    .tap(18.dp, onClean).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

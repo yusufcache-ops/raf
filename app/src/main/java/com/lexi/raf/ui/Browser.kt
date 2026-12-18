@@ -1,5 +1,15 @@
 package com.lexi.raf.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +78,7 @@ fun BrowserScreen(
     onDual: (() -> Unit)? = null,
     tagDots: (String) -> List<Color> = { emptyList() },
     emptyText: Pair<String, String> = "Dosya bulunamadı" to "Bu türde dosya yok.",
+    navKey: String = "", animate: Boolean = true,
 ) {
     val selecting = selected.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
@@ -115,43 +126,57 @@ fun BrowserScreen(
         }
 
         val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp)
-        when (state) {
-            DirState.Loading -> Skeleton()
-            DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)
-            is DirState.Ready -> when {
-                state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, emptyText.first, emptyText.second)
-                    else EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")
-                grid -> LazyVerticalGrid(GridCells.Fixed(2), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.items, key = { it.file.path }) { e ->
-                        val on = e.file.path in selected
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(min = 128.dp)
-                                .glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) C.accent else C.glassLine)
-                                .tapLong(20.dp, { onLong(e) }) { onOpen(e) }.padding(14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ItemBadge(e.isDir, e.ext)
-                                Box(Modifier.weight(1f))
-                                if (selecting) CheckDot(on)
-                                else Box(Modifier.size(44.dp).tap(22.dp) { onMore(e) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
-                            }
-                            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(e.name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(e.gridMeta(), style = T.tiny)
-                                    tagDots(e.file.path).forEach { Box(Modifier.size(7.dp).background(it, RoundedCornerShape(4.dp))) }
+        // Klasör içi geçiş: derine inerken 26 dp sağdan, çıkarken soldan, solarak (340 ms)
+        val shift = with(LocalDensity.current) { 26.dp.roundToPx() }
+        val ease = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+        AnimatedContent(
+            navKey to state, contentKey = { it.first }, label = "klasor",
+            transitionSpec = {
+                if (!animate) EnterTransition.None togetherWith ExitTransition.None
+                else {
+                    val deeper = targetState.first.length >= initialState.first.length
+                    (slideInHorizontally(tween(340, easing = ease)) { if (deeper) shift else -shift } + fadeIn(tween(340, easing = ease))) togetherWith fadeOut(tween(140))
+                }
+            },
+        ) { (_, state) ->
+            when (state) {
+                DirState.Loading -> Skeleton()
+                DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)
+                is DirState.Ready -> when {
+                    state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, emptyText.first, emptyText.second)
+                        else EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")
+                    grid -> LazyVerticalGrid(GridCells.Fixed(2), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(state.items, key = { it.file.path }) { e ->
+                            val on = e.file.path in selected
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = 128.dp)
+                                    .glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) C.accent else C.glassLine)
+                                    .tapLong(20.dp, { onLong(e) }) { onOpen(e) }.padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    ItemBadge(e.isDir, e.ext)
+                                    Box(Modifier.weight(1f))
+                                    if (selecting) CheckDot(on)
+                                    else Box(Modifier.size(44.dp).tap(22.dp) { onMore(e) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
+                                }
+                                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(e.name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(e.gridMeta(), style = T.tiny)
+                                        tagDots(e.file.path).forEach { Box(Modifier.size(7.dp).background(it, RoundedCornerShape(4.dp))) }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                else -> LazyColumn(contentPadding = pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(state.items, key = { it.file.path }) { e ->
-                        ItemRow(
-                            e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
-                            onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path),
-                        ) { onOpen(e) }
+                    else -> LazyColumn(contentPadding = pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(state.items, key = { it.file.path }) { e ->
+                            ItemRow(
+                                e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
+                                onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path),
+                            ) { onOpen(e) }
+                        }
                     }
                 }
             }

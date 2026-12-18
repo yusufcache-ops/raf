@@ -1,2 +1,2 @@
-- Koyu tema: Ayarlar > Görünüm > Tema'dan Açık, Koyu ya da Sistem (telefonun koyu mod ayarını izler)
-- Koyu temada simge renkleri, etiketler ve uyarılar koyu zemine göre ayarlandı
+- Klasöre girerken liste sağdan, geri çıkarken soldan kayarak geliyor (Ayarlar > Animasyonlar kapalıysa anında)
+- "Depolama neredeyse dolu" kartı doğrudan Yer aç'ı açıyor
