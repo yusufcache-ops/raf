@@ -1,5 +1,13 @@
 package com.lexi.raf.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -173,25 +181,30 @@ enum class Tab(val label: String, val d: String) {
     HOME("Ana sayfa", Ic.home), FILES("Dosyalar", Ic.folder), SEARCH("Arama", Ic.search), SETTINGS("Ayarlar", Ic.settings)
 }
 
-/** Yüzen alt gezinme çubuğu. */
+/** Alt menü öğeleri: Favoriler bir sekme değil, Dosyalar'da favori görünümünü açar. */
+enum class NavItem(val d: String) { HOME(Ic.home), FILES(Ic.folder), SEARCH(Ic.search), FAVS(Ic.star), SETTINGS(Ic.settings) }
+
+/** Alta sabit gezinme çubuğu: yazısız 5 simge, seçilinin arkasında kayan yumuşak vurgu. */
 @Composable
-fun NavBar(current: Tab, onSelect: (Tab) -> Unit) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x8C141120), fallback = C.bar)
-                .clickable(remember { MutableInteractionSource() }, null) {}.padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+fun NavBar(current: NavItem, onSelect: (NavItem) -> Unit) {
+    val items = NavItem.entries
+    val pos by animateFloatAsState(items.indexOf(current).toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "nav")
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().frost(RectangleShape, tint = Color(0xB30C0A14), fallback = Color(0xF20C0A14), line = null)
+                .drawBehind { drawLine(Color(0x14FFFFFF), Offset(0f, 0f), Offset(size.width, 0f), 1f) }
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .navigationBarsPadding(),
         ) {
-            Tab.entries.forEach { t ->
-                val on = t == current
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().background(if (on) C.accentSoft else Color.Transparent, RoundedCornerShape(20.dp))
-                        .tap(20.dp) { onSelect(t) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                ) {
-                    Glyph(t.d, if (on) C.accent else C.muted)
-                    Text(t.label, style = T.tiny.copy(color = if (on) C.accent else C.muted, fontWeight = FontWeight.Medium))
+            BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp)) {
+                val w = maxWidth / items.size
+                Box(Modifier.offset(x = w * pos + (w - 60.dp) / 2, y = 8.dp).size(60.dp, 48.dp).background(C.accentSoft, RoundedCornerShape(24.dp)))
+                Row(Modifier.fillMaxSize()) {
+                    items.forEach { t ->
+                        Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp).tap(24.dp) { onSelect(t) }, contentAlignment = Alignment.Center) {
+                            Glyph(t.d, if (t == current) C.accent else C.muted)
+                        }
+                    }
                 }
             }
         }

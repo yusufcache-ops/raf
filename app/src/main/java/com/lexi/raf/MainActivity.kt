@@ -125,6 +125,7 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavBar
+import com.lexi.raf.ui.NavItem
 import com.lexi.raf.ui.OptionSheet
 import com.lexi.raf.ui.PermissionScreen
 import com.lexi.raf.ui.RafTheme
@@ -692,7 +693,23 @@ private fun App(
                 withContext(Dispatchers.Main) { onSaved(out.size) }
             }
         }
-        else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
+        else -> NavBar(
+            when {
+                tab == Tab.FILES && favOpen -> NavItem.FAVS
+                tab == Tab.FILES -> NavItem.FILES
+                tab == Tab.SEARCH -> NavItem.SEARCH
+                tab == Tab.SETTINGS -> NavItem.SETTINGS
+                else -> NavItem.HOME
+            }
+        ) { n ->
+            when (n) {
+                NavItem.HOME -> tab = Tab.HOME
+                NavItem.FILES -> if (tab == Tab.FILES || favOpen) openDir(if (tab == Tab.FILES && !favOpen && category == null && tagOpen == null) volRoot else dir) else tab = Tab.FILES
+                NavItem.SEARCH -> tab = Tab.SEARCH
+                NavItem.FAVS -> openFavs()
+                NavItem.SETTINGS -> tab = Tab.SETTINGS
+            }
+        }
     }
 
     if (tab == Tab.FILES && !dual && category == null && !favOpen && tagOpen == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { createSheet = true }

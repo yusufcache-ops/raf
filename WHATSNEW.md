@@ -1,4 +1,3 @@
-- Word, Excel ve PowerPoint (docx, xlsx, pptx, odt, ods, odp) uygulama içinde açılır: metin, başlıklar, tablolar ve slaytlar
-- Video oynatıcı yenilendi; hareketli GIF'ler oynar
-- Kopyala ve Taşı artık ⋮ panelinde de var; ayrıca "Yolu kopyala". Kopyaladıktan sonra hedef klasöre gidip alttaki "Yapıştır"a bas
-- Deneme dosyalarına video ve Excel tablosu eklendi
+- Yeni alt menü: ekranın altına sabit, yazısız 5 simge (Ana sayfa, Dosyalar, Arama, Favoriler, Ayarlar)
+- Seçili simgenin arkasındaki vurgu kayarak geçiyor
+- Favoriler artık alt menüden tek dokunuşla açılıyor

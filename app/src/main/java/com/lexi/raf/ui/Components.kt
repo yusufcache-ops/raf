@@ -332,7 +332,7 @@ fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () ->
 /** Sağ altta "yeni klasör" düğmesi. */
 @Composable
 fun Fab(onClick: () -> Unit) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(end = 20.dp, bottom = 104.dp), contentAlignment = Alignment.BottomEnd) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(end = 20.dp, bottom = 84.dp), contentAlignment = Alignment.BottomEnd) {
         Box(Modifier.size(56.dp).shadow(16.dp, RoundedCornerShape(20.dp)).background(C.accent, RoundedCornerShape(20.dp)).tap(20.dp, onClick), contentAlignment = Alignment.Center) {
             Glyph("M12 5v14M5 12h14", C.onAccent, stroke = 2.2f)
         }
