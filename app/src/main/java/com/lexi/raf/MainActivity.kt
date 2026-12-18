@@ -215,8 +215,6 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         val ok = Jobs.run(ctx, label, block) { err -> if (err != null) say(err.message ?: "İşlem tamamlanamadı"); refresh++ }
         if (!ok) say("Önce süren işlemin bitmesini bekle")
     }
-        }
-    }
 
     fun deleteNow(files: List<File>) {
         selected = emptySet(); detail = null
