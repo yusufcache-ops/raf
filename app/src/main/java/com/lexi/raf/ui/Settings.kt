@@ -112,9 +112,9 @@ private fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.di
 @Composable
 private fun Segment(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(44.dp).background(if (on) C.accent else Color.Transparent, RoundedCornerShape(13.dp)).tap(13.dp, onClick).padding(horizontal = 14.dp),
+        Modifier.height(44.dp).background(if (on) C.ink else Color.Transparent, RoundedCornerShape(13.dp)).tap(13.dp, onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (on) C.onAccent else C.text)) }
+    ) { Text(label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (on) C.onInk else C.text)) }
 }
 
 @Composable
@@ -134,8 +134,8 @@ private fun Switch(label: String, sub: String, on: Boolean, onClick: () -> Unit)
             Text(label, style = T.bodyM)
             Text(sub, style = T.small)
         }
-        Box(Modifier.width(52.dp).height(32.dp).background(if (on) C.accent else Color(0x24FFFFFF), RoundedCornerShape(16.dp)).padding(4.dp)) {
-            Box(Modifier.offset(x = knob).size(24.dp).background(C.text, RoundedCornerShape(12.dp)))
+        Box(Modifier.width(52.dp).height(32.dp).background(if (on) C.accent else C.fillDark, RoundedCornerShape(16.dp)).padding(4.dp)) {
+            Box(Modifier.offset(x = knob).size(24.dp).background(C.onInk, RoundedCornerShape(12.dp)))
         }
     }
 }

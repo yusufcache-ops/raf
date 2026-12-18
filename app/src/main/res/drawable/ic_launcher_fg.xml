@@ -1,26 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Raf ikonu: arkada klasör, içinde kağıt, önde cam klasör kapağı (Claude Design · Uygulama ikonu) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+<!-- Raf ikonu: içinden kâğıt görünen krem klasör (Claude Design · sade tema) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
-    <path android:pathData="M120,196a30,30 0,0 1,30 -30h72a30,30 0,0 1,21 9l16,16a30,30 0,0 0,21 9h82a30,30 0,0 1,30 30v112a30,30 0,0 1,-30 30H150a30,30 0,0 1,-30 -30z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="166" android:endX="0" android:endY="372">
-                <item android:offset="0" android:color="#FF8E6CF0" />
-                <item android:offset="1" android:color="#FF4B3C8F" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:fillColor="#EBF3ECFF" android:pathData="M174,200h164a18,18 0,0 1,18 18v84a18,18 0,0 1,-18 18h-164a18,18 0,0 1,-18 -18v-84a18,18 0,0 1,18 -18z" />
-    <path android:fillColor="#8C7C5CE0" android:pathData="M185,224h86a5,5 0,0 1,0 10h-86a5,5 0,0 1,0 -10z" />
-    <path android:fillAlpha="0.93" android:pathData="M138,246h236a38,38 0,0 1,38 38v74a38,38 0,0 1,-38 38h-236a38,38 0,0 1,-38 -38v-74a38,38 0,0 1,38 -38z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="100" android:startY="246" android:endX="412" android:endY="396">
-                <item android:offset="0" android:color="#FFEFE6FF" />
-                <item android:offset="0.45" android:color="#FFC4A8FF" />
-                <item android:offset="1" android:color="#FF9474F2" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:strokeColor="#BFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M138,248h236" />
-    <path android:fillColor="#6B241A45" android:pathData="M233,312h46a7,7 0,0 1,0 14h-46a7,7 0,0 1,0 -14z" />
+    <path android:fillColor="#FF7A3019" android:pathData="M120,196a30,30 0,0 1,30 -30h72a30,30 0,0 1,21 9l16,16a30,30 0,0 0,21 9h82a30,30 0,0 1,30 30v112a30,30 0,0 1,-30 30H150a30,30 0,0 1,-30 -30z" />
+    <path android:fillColor="#FFF3D9CB" android:pathData="M172,204h168a16,16 0,0 1,16 16v88a16,16 0,0 1,-16 16h-168a16,16 0,0 1,-16 -16v-88a16,16 0,0 1,16 -16z" />
+    <path android:fillColor="#8CA8492B" android:pathData="M185,228h86a5,5 0,0 1,0 10h-86a5,5 0,0 1,0 -10z" />
+    <path android:fillColor="#FFFFFDF8" android:pathData="M136,250h240a36,36 0,0 1,36 36v74a36,36 0,0 1,-36 36h-240a36,36 0,0 1,-36 -36v-74a36,36 0,0 1,36 -36z" />
+    <path android:fillColor="#FF1F1D1A" android:pathData="M233,314h46a7,7 0,0 1,0 14h-46a7,7 0,0 1,0 -14z" />
 </vector>

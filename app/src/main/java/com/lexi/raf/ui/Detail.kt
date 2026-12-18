@@ -72,16 +72,14 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
             if (e == null) return@AnimatedVisibility
             Column(
                 Modifier.fillMaxWidth()
-                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = Color(0xC7181526), fallback = C.sheet, line = null)
+                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = C.sheet, fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().heightIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(Color(0x47FFFFFF), RoundedCornerShape(2.dp)))
+                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(C.fillDark, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(56.dp).glass(18.dp), contentAlignment = Alignment.Center) {
-                        if (e.isDir) Glyph(Ic.folder, C.accent) else Text(e.ext, style = T.badge.copy(fontSize = T.badge.fontSize * 13 / 11, color = C.accent))
-                    }
+                    ItemBadge(e.isDir, e.ext, size = 48.dp, name = e.name)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(e.name, style = T.h2.copy(fontSize = T.h2.fontSize * 18 / 16))
                         Text(typeLabel, style = T.small)
@@ -114,7 +112,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).height(52.dp).background(C.accent, RoundedCornerShape(18.dp)).tap(18.dp, actions.open), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).height(52.dp).background(C.ink, RoundedCornerShape(18.dp)).tap(18.dp, actions.open), contentAlignment = Alignment.Center) {
                         Text("Aç", style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold, fontSize = T.body.fontSize * 16 / 15))
                     }
                     if (!e.isDir) Box(Modifier.weight(1f).height(52.dp).glass(18.dp).tap(18.dp, actions.openWith), contentAlignment = Alignment.Center) {

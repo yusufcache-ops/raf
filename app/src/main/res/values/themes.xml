@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Açılışta koyu zemin; arayüz Compose ile Claude Design temasında çizilir -->
-    <style name="Theme.Raf" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Raf" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/raf_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

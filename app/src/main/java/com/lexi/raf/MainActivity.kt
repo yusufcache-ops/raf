@@ -127,7 +127,9 @@ import com.lexi.raf.ui.Backdrop
 import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
-import com.lexi.raf.ui.NavBar
+import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.SelectPanel
+import com.lexi.raf.ui.PanelHeight
 import com.lexi.raf.ui.NavItem
 import com.lexi.raf.ui.OptionSheet
 import com.lexi.raf.ui.PermissionScreen
@@ -152,7 +154,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (savedInstanceState == null) incoming = Incoming.from(intent)
         // Seçme ve kaydetme ekranları, açılış amacı tanınmazsa kapanır
         if ((this is PickActivity || this is ShareActivity) && incoming == null) { finish(); return }
@@ -530,8 +532,8 @@ private fun App(
     val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.HOME && netOpen && netConn != null) &&
         !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
         !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
-    val area = if (navShown) Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 64.dp) else Modifier.fillMaxSize()
-    Box(if (haze != null) area.haze(haze) else area) {
+    val area = if (navShown) Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = PanelHeight) else Modifier.fillMaxSize()
+    Box(area) {
     CompositionLocalProvider(LocalHaze provides null) {
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
@@ -675,12 +677,24 @@ private fun App(
     when {
         tab == Tab.FILES && dual -> {}
         tab == Tab.HOME && netOpen && netConn != null -> {}
-        tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
-            BarAction("Kopyala", Ic.copy) { startClip(selectedFiles(), false) },
-            BarAction("Taşı", Ic.move) { startClip(selectedFiles(), true) },
-            BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
-            BarAction("Diğer", Ic.more) { moreSheet = true },
-        ))
+        tab == Tab.FILES && selected.isNotEmpty() -> {
+            val sf = selectedFiles()
+            val oneArc = sf.singleOrNull()?.let { it.isFile && it.extension.lowercase() in Ops.archiveExts } == true
+            SelectPanel(
+                count = selected.size,
+                onClose = { selected = emptySet() },
+                onRename = { val p = selectedFiles(); if (p.isNotEmpty()) { selected = emptySet(); dialog = if (p.size == 1) Dlg.Rename(p[0]) else Dlg.BatchRename(p) } },
+                onMore = { moreSheet = true },
+                onAll = { selected = if (selected.size == readyItems.size) emptySet() else readyItems.map { it.file.path }.toSet() },
+                actions = listOf(
+                    BarAction("Kopyala", Ic.copy) { startClip(selectedFiles(), false) },
+                    BarAction("Taşı", Ic.move) { startClip(selectedFiles(), true) },
+                    BarAction("Paylaş", Ic.share) { shareFiles(ctx, selectedFiles())?.let(::say) },
+                    BarAction(if (oneArc) "Çıkar" else "Sıkıştır", Ic.zip) { zipOrUnzip(selectedFiles()) },
+                    BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
+                ),
+            )
+        }
         tab == Tab.FILES && c != null && category == null && !favOpen && tagOpen == null -> PasteBar(
             text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
             confirm = if (c.move) "Buraya taşı" else "Yapıştır",
@@ -701,26 +715,33 @@ private fun App(
                 withContext(Dispatchers.Main) { onSaved(out.size) }
             }
         }
-        else -> NavBar(
-            when {
+        else -> NavPanel(
+            current = when {
                 tab == Tab.FILES && favOpen -> NavItem.FAVS
                 tab == Tab.FILES -> NavItem.FILES
-                tab == Tab.SEARCH -> NavItem.SEARCH
+                tab == Tab.SEARCH -> null
                 tab == Tab.SETTINGS -> NavItem.SETTINGS
                 else -> NavItem.HOME
-            }
-        ) { n ->
-            when (n) {
-                NavItem.HOME -> tab = Tab.HOME
-                NavItem.FILES -> if (tab == Tab.FILES || favOpen) openDir(if (tab == Tab.FILES && !favOpen && category == null && tagOpen == null) volRoot else dir) else tab = Tab.FILES
-                NavItem.SEARCH -> tab = Tab.SEARCH
-                NavItem.FAVS -> openFavs()
-                NavItem.SETTINGS -> tab = Tab.SETTINGS
-            }
-        }
+            },
+            onSelect = { n ->
+                when (n) {
+                    NavItem.HOME -> tab = Tab.HOME
+                    NavItem.FILES -> if (tab == Tab.FILES || favOpen) openDir(if (tab == Tab.FILES && !favOpen && category == null && tagOpen == null) volRoot else dir) else tab = Tab.FILES
+                    NavItem.FAVS -> openFavs()
+                    NavItem.SETTINGS -> tab = Tab.SETTINGS
+                }
+            },
+            onPlus = {
+                // Yeni öğe o an açık olan klasörde oluşturulur
+                if (tab != Tab.FILES || category != null || favOpen || tagOpen != null) openDir(dir)
+                createSheet = true
+            },
+            searching = tab == Tab.SEARCH, query = query, onQuery = { query = it },
+            onSearch = { tab = Tab.SEARCH }, onSubmit = { prefs.addHistory(query) },
+        )
     }
 
-    if (tab == Tab.FILES && !dual && category == null && !favOpen && tagOpen == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { createSheet = true }
+
 
     JobCard(Jobs.text, Jobs.progress)
     Toast(toast) { toast?.undo?.invoke() }

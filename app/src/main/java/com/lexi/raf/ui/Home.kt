@@ -69,8 +69,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Dosyalarım", style = T.h1, modifier = Modifier.weight(1f))
-            RoundButton(Ic.search, onSearch)
+            Text("Dosyalar", style = T.h1, modifier = Modifier.weight(1f))
         }
 
         val internal = vols.firstOrNull()
@@ -78,7 +77,7 @@ fun HomeScreen(
 
         if (internal != null && internal.free < internal.total / 10) {
             Row(
-                Modifier.fillMaxWidth().glass(18.dp, fill = Color(0x1FFFA8A8), line = Color(0x66FFA8A8))
+                Modifier.fillMaxWidth().glass(18.dp, fill = C.dangerBg, line = C.dangerLine)
                     .tap(18.dp, onStorage).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -119,7 +118,7 @@ fun HomeScreen(
                             Modifier.weight(1f).heightIn(min = 104.dp).glass(20.dp).tap(20.dp) { onCategory(c) }.padding(14.dp),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Glyph(catIcon.getValue(c), C.accent)
+                            Glyph(catIcon.getValue(c), C.text)
                             Spacer(Modifier.height(12.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(c.label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1)
@@ -204,7 +203,7 @@ private fun StorageCard(v: Volume, stats: MediaStats?, onClick: () -> Unit) {
     val other = (v.used / total - img - vid - doc).coerceAtLeast(0f)
     val freeLow = v.free < v.total / 10
     Column(
-        Modifier.fillMaxWidth().glass(26.dp).tap(26.dp, onClick).padding(20.dp),
+        Modifier.fillMaxWidth().tap(20.dp, onClick).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {
@@ -215,9 +214,9 @@ private fun StorageCard(v: Volume, stats: MediaStats?, onClick: () -> Unit) {
             Text(sizeText(v.used), style = T.big)
             Text("/ ${sizeText(v.total)}", style = T.body.copy(color = C.muted), modifier = Modifier.padding(bottom = 6.dp))
         }
-        Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg3, other to C.seg4), 10)
+        Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg4, other to C.segOther), 10)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            listOf("Görseller" to C.seg1, "Videolar" to C.accent, "Belgeler" to C.seg3, "Diğer" to C.seg4).forEach { (n, col) ->
+            listOf("Görseller" to C.seg1, "Videolar" to C.accent, "Belgeler" to C.seg4, "Diğer" to C.segOther).forEach { (n, col) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(8.dp).background(col, RoundedCornerShape(4.dp)))
                     Text(n, style = T.tiny)

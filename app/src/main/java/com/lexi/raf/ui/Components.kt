@@ -82,9 +82,10 @@ fun RoundButton(d: String, onClick: () -> Unit, tint: Color = C.text, fill: Bool
 
 /** Klasör ya da dosya uzantısı rozeti. */
 @Composable
-fun ItemBadge(isDir: Boolean, ext: String, size: Dp = 44.dp) {
-    Box(Modifier.size(size).glass(14.dp), contentAlignment = Alignment.Center) {
-        if (isDir) Glyph(Ic.folder, C.accent) else Text(ext, style = T.badge, maxLines = 1)
+fun ItemBadge(isDir: Boolean, ext: String, size: Dp = 44.dp, name: String = "") {
+    Box(Modifier.size(size).background(C.fill, RoundedCornerShape(if (size > 44.dp) 16.dp else 14.dp)), contentAlignment = Alignment.Center) {
+        if (isDir) Glyph(FileIc.folder(name), C.accent, stroke = 1.6f)
+        else { val (d, c) = FileIc.of(ext); Glyph(d, c, stroke = 1.6f) }
     }
 }
 
@@ -103,7 +104,7 @@ fun Modifier.tapLong(radius: Dp, onLong: (() -> Unit)?, onClick: () -> Unit): Mo
 fun CheckDot(on: Boolean) {
     Box(
         Modifier.size(24.dp).background(if (on) C.accent else Color.Transparent, RoundedCornerShape(12.dp))
-            .border(2.dp, if (on) C.accent else Color(0x66FFFFFF), RoundedCornerShape(12.dp)),
+            .border(2.dp, if (on) C.accent else C.checkOff, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) { if (on) Glyph(Ic.check, C.onAccent, size = 16.dp, stroke = 2.6f) }
 }
@@ -124,7 +125,7 @@ fun ItemRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ItemBadge(isDir, ext)
+            ItemBadge(isDir, ext, name = title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -161,10 +162,10 @@ fun EmptyState(d: String, tint: Color, title: String, body: String, action: Stri
 @Composable
 fun AccentButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 56.dp) {
     Box(
-        modifier.height(height).clip(RoundedCornerShape(if (height > 50.dp) 20.dp else 16.dp)).background(C.accent)
+        modifier.height(height).clip(RoundedCornerShape(if (height > 50.dp) 20.dp else 16.dp)).background(C.ink)
             .tap(20.dp, onClick).padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold, fontSize = if (height > 50.dp) T.body.fontSize * 16 / 15 else T.body.fontSize)) }
+    ) { Text(label, style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold, fontSize = if (height > 50.dp) T.body.fontSize * 16 / 15 else T.body.fontSize)) }
 }
 
 /** Ekranın altından açılan seçenek listesi. */
@@ -179,12 +180,12 @@ fun OptionSheet(visible: Boolean, title: String, options: List<SheetOption>, onC
         AnimatedVisibility(visible, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             Column(
                 Modifier.fillMaxWidth()
-                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = Color(0xC7181526), fallback = C.sheet, line = null)
+                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = C.sheet, fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(Color(0x47FFFFFF), RoundedCornerShape(2.dp)))
+                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(C.fillDark, RoundedCornerShape(2.dp)))
                 Text(title, style = T.h2.copy(fontSize = T.h2.fontSize * 18 / 16), modifier = Modifier.padding(start = 12.dp, top = 4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     options.forEach { o ->
@@ -214,10 +215,10 @@ data class ToastMsg(val text: String, val undo: (() -> Unit)? = null, val id: Lo
 fun Toast(msg: ToastMsg?, onUndo: () -> Unit) {
     var last by remember { mutableStateOf(msg) }
     if (msg != null) last = msg
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 146.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(msg != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).frost(18.dp, tint = Color(0xB3241F38), fallback = C.toast).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).warmShadow(12.dp, RoundedCornerShape(18.dp), 0.12f).frost(18.dp, tint = C.toast, fallback = C.toast).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(last?.text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f).padding(vertical = 10.dp))
@@ -234,9 +235,9 @@ fun Toast(msg: ToastMsg?, onUndo: () -> Unit) {
 /** Süren işlemin ilerleme kartı. */
 @Composable
 fun JobCard(text: String?, progress: Float) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 146.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(text != null, enter = fadeIn(), exit = fadeOut()) {
-            Column(Modifier.fillMaxWidth().frost(18.dp, tint = Color(0xB3241F38), fallback = C.toast).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().warmShadow(12.dp, RoundedCornerShape(18.dp), 0.12f).frost(18.dp, tint = C.toast, fallback = C.toast).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row {
                     Text(text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f))
                     Text("%${(progress * 100).toInt()}", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
@@ -256,11 +257,11 @@ fun AppDialog(
     var value by remember { mutableStateOf(TextFieldValue(input ?: "", TextRange(0, (input ?: "").substringBeforeLast('.', input ?: "").length))) }
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = Color(0x24FFFFFF)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth().warmShadow(24.dp, RoundedCornerShape(28.dp), 0.18f).glass(28.dp, fill = C.dialog, line = C.glassLine).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, style = T.h2.copy(fontSize = T.h2.fontSize * 19 / 16))
             if (body != null) Text(body, style = T.body.copy(fontSize = T.small.fontSize * 14 / 13, color = C.muted, lineHeight = T.body.fontSize * 1.45f))
             if (input != null) {
-                Box(Modifier.fillMaxWidth().height(52.dp).glass(16.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth().height(52.dp).glass(16.dp, fill = C.bg).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                     BasicTextField(
                         value, { value = it }, singleLine = true,
                         textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
@@ -276,9 +277,9 @@ fun AppDialog(
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).height(50.dp).glass(16.dp).tap(16.dp, onDismiss), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM) }
                 Box(
-                    Modifier.weight(1f).height(50.dp).background(if (danger) C.danger else C.accent, RoundedCornerShape(16.dp)).tap(16.dp) { onOk(value.text) },
+                    Modifier.weight(1f).height(50.dp).background(if (danger) C.danger else C.ink, RoundedCornerShape(16.dp)).tap(16.dp) { onOk(value.text) },
                     contentAlignment = Alignment.Center,
-                ) { Text(confirm, style = T.bodyM.copy(color = if (danger) Color(0xFF2A0E0E) else C.onAccent, fontWeight = FontWeight.SemiBold)) }
+                ) { Text(confirm, style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold)) }
             }
         }
     }
@@ -289,9 +290,9 @@ data class BarAction(val label: String, val d: String, val danger: Boolean = fal
 
 @Composable
 fun ActionBar(actions: List<BarAction>) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x99141120), fallback = Color(0xC7141120))
+            Modifier.fillMaxWidth().height(72.dp).warmShadow(18.dp, RoundedCornerShape(28.dp)).frost(28.dp, tint = C.glass, fallback = C.glass)
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -313,17 +314,17 @@ fun ActionBar(actions: List<BarAction>) {
 /** Kopyala/taşı sonrası: hedef klasöre gidip yapıştırma çubuğu. */
 @Composable
 fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () -> Unit) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x99141120), fallback = Color(0xC7141120))
-                .clickable(remember { MutableInteractionSource() }, null) {}.padding(start = 18.dp, end = 6.dp),
+            Modifier.fillMaxWidth().height(72.dp).warmShadow(18.dp, RoundedCornerShape(28.dp)).frost(28.dp, tint = C.glass, fallback = C.glass)
+                .clickable(remember { MutableInteractionSource() }, null) {}.padding(start = 18.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(text, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f), maxLines = 2)
-            Box(Modifier.height(48.dp).tap(16.dp, onCancel).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM.copy(color = C.soft)) }
-            Box(Modifier.height(56.dp).background(C.accent, RoundedCornerShape(20.dp)).tap(20.dp, onPaste).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                Text(confirm, style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold))
+            Box(Modifier.height(48.dp).tap(16.dp, onCancel).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM.copy(color = C.muted)) }
+            Box(Modifier.height(52.dp).background(C.ink, RoundedCornerShape(18.dp)).tap(18.dp, onPaste).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Text(confirm, style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold))
             }
         }
     }

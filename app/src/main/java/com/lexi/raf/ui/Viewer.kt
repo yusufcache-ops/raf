@@ -319,7 +319,7 @@ private fun MediaControls(pos: Int, duration: Int, playing: Boolean, onToggle: (
             SeekBar(if (duration > 0) pos.toFloat() / duration else 0f, Modifier.weight(1f), onSeek)
             Text(timeText(duration), style = T.small)
         }
-        Box(Modifier.size(68.dp).background(C.accent, CircleShape).tap(34.dp, onToggle), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(68.dp).background(C.ink, CircleShape).tap(34.dp, onToggle), contentAlignment = Alignment.Center) {
             Glyph(if (playing) "M8 5v14M16 5v14" else "M8 5l11 7-11 7z", C.onAccent, size = 28.dp, stroke = 2.2f)
         }
     }

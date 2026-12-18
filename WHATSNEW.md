@@ -1,2 +1,5 @@
-- İçerik artık alt menünün arkasından akmıyor, menünün hemen üstünde bitiyor (Claude'daki gibi)
-- Listelerin sonundaki boşluk azaltıldı
+- Yeni sade tema: açık krem zemin, serif başlıklar, kiremit vurgu
+- Yeni alt panel: + (yeni öğe), "Dosyalarda ara" kutusu ve 4 sekme; sekmelerde basılı tutup kaydırma çalışıyor
+- Seçim modunda panel işlem satırına dönüşüyor: Kopyala, Taşı, Paylaş, Sıkıştır, Sil, yeniden adlandır, Tümü
+- Her dosya türünün kendi simgesi ve rengi var; özel klasörlerin (İndirilenler, Görseller…) kendi simgesi
+- Yeni uygulama ikonu ve açılış ekranı

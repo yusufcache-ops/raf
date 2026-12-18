@@ -128,7 +128,7 @@ fun NetFormDialog(initial: NetConn?, onDismiss: () -> Unit, onSave: (NetConn) ->
     val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = Color(0x24FFFFFF)).padding(22.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = C.glassLine).padding(22.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(if (initial == null) "Ağ konumu ekle" else "Ağ konumunu düzenle", style = T.h2.copy(fontSize = T.h2.fontSize * 19 / 16))
@@ -183,7 +183,7 @@ fun NetFormDialog(initial: NetConn?, onDismiss: () -> Unit, onSave: (NetConn) ->
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).height(50.dp).glass(16.dp).tap(16.dp, onDismiss), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM) }
                 Box(
-                    Modifier.weight(1f).height(50.dp).background(C.accent, RoundedCornerShape(16.dp)).tap(16.dp) {
+                    Modifier.weight(1f).height(50.dp).background(C.ink, RoundedCornerShape(16.dp)).tap(16.dp) {
                         error = netProblem(type, host, port, share)
                         if (error == null) onSave(
                             NetConn(initial?.id ?: System.currentTimeMillis().toString(), type, name.trim(), host.trim(), port.toInt(), if (type == NetType.SMB) share.trim() else "", user.trim(), pass)

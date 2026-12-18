@@ -56,6 +56,58 @@ object Ic {
 }
 
 @Composable
-fun Glyph(d: String, tint: Color, size: Dp = 22.dp, stroke: Float = 1.8f, modifier: Modifier = Modifier, fill: Boolean = false) {
+fun Glyph(d: String, tint: Color, size: Dp = 22.dp, stroke: Float = 1.6f, modifier: Modifier = Modifier, fill: Boolean = false) {
     Icon(Ic.vector(d, stroke, fill), contentDescription = null, tint = tint, modifier = modifier.size(size))
+}
+
+/** Sade tema dosya simgeleri: tür -> (çizim, renk). Eşleşmeyen her şey "Bilinmeyen tür". */
+object FileIc {
+    const val txt = "M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 15h6M10 18h4"
+    const val doc = "M7 3h7l5 5v13H7zM14 3v5h5M10 11.5h3M10 14.5h6M10 17.5h6"
+    const val pdf = "M7 3h7l5 5v13H7zM14 3v5h5M10 12.5h6v5h-6z"
+    const val xls = "M7 3h7l5 5v13H7zM14 3v5h5M10 12h6v6h-6zM10 15h6M13 12v6"
+    const val ppt = "M7 3h7l5 5v13H7zM14 3v5h5M10.5 18v-2.5M13 18v-6M15.5 18v-4"
+    const val img = "M4 5h16v14H4zM4 16l4-4 4 4 3-3 5 5M15 9.5h.01"
+    const val vid = "M4 5h16v14H4zM10 9l5 3-5 3z"
+    const val aud = "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+    const val zip = "M7 3h7l5 5v13H7zM14 3v5h5M11 11h1.5M11 13.5h1.5M11 16h1.5v2.5H11z"
+    const val apk = "M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"
+    const val file = "M7 3h7l5 5v13H7zM14 3v5h5"
+    const val fDown = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v5M10 13l2 2 2-2"
+    const val fImg = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 16l3-3 2 2 2-2 2 2"
+    const val fVid = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM11 11l4 2.5-4 2.5z"
+    const val fAud = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM11 16v-5l4-1v5M11 16a1 1 0 1 1-2 0 1 1 0 0 1 2 0M15 15a1 1 0 1 1-2 0 1 1 0 0 1 2 0"
+    const val fDoc = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 12h6M9 15h4"
+    const val fZip = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 9v1.5M12 12v1.5M11 15h2v2h-2z"
+    const val sd = "M7 3h8l3 3v15H7zM10 3v4M13 3v4"
+    const val usb = "M9 3h6v5H9zM7 8h10v8a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM11 5.5h.01M13 5.5h.01"
+
+    val pdfC = Color(0xFFA12B2B); val xlsC = Color(0xFF3F6B4A); val pptC = Color(0xFF7F5714)
+    val imgC = Color(0xFF3D5F8A); val vidC = Color(0xFF6B4A8A); val audC = Color(0xFF2F6F6F); val othC = Color(0xFF4A463F)
+
+    /** Uzantıya göre (büyük/küçük fark etmez) simge ve renk. */
+    fun of(ext: String): Pair<String, Color> = when (ext.lowercase().replace('ı', 'i').replace("i̇", "i")) {
+        "txt", "md", "log", "json", "xml", "csv2", "ini", "kt", "java", "py", "js", "html", "css" -> txt to othC
+        "doc", "docx", "odt", "rtf" -> doc to othC
+        "pdf" -> pdf to pdfC
+        "xls", "xlsx", "csv", "ods" -> xls to xlsC
+        "ppt", "pptx", "odp" -> ppt to pptC
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg" -> img to imgC
+        "mp4", "mkv", "webm", "mov", "avi", "3gp" -> vid to vidC
+        "mp3", "wav", "ogg", "m4a", "flac", "aac", "opus" -> aud to audC
+        "zip", "rar", "7z", "tar", "gz", "xz", "bz2" -> zip to othC
+        "apk", "xapk", "apks" -> apk to othC
+        else -> file to othC
+    }
+
+    /** Özel klasörler (Android'in standart klasör adları ve Türkçe karşılıkları). */
+    fun folder(name: String): String = when (name.lowercase()) {
+        "download", "downloads", "indirilenler", "i̇ndirilenler" -> fDown
+        "pictures", "dcim", "camera", "screenshots", "görseller" -> fImg
+        "movies", "videolar", "videos" -> fVid
+        "music", "müzik", "podcasts", "ringtones", "notifications", "alarms", "recordings" -> fAud
+        "documents", "belgeler" -> fDoc
+        "arşivler", "archives" -> fZip
+        else -> Ic.folder
+    }
 }

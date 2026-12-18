@@ -44,7 +44,7 @@ fun StorageScreen(
                         Text(sizeText(vol.used), style = T.big)
                         Text("/ ${sizeText(vol.total)}", style = T.body.copy(color = C.muted), modifier = Modifier.padding(bottom = 6.dp))
                     }
-                    Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg3, other to C.seg4), 10)
+                    Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg4, other to C.segOther), 10)
                     Text(
                         if (low) "${sizeText(vol.free)} boş · depolama neredeyse dolu" else "${sizeText(vol.free)} boş",
                         style = T.small.copy(color = if (low) C.danger else C.soft, fontWeight = T.bodyM.fontWeight),
