@@ -1,2 +1,2 @@
-- Favoriler, kategori, etiket ya da aramadan açılan klasörden geri çıkınca artık geldiğin yere dönüyorsun (Dahili depolamaya atmıyor)
-- Belge, arşiv ve diğer dosyalarda yine Raf'ın kendi tür simgeleri; önizleme yalnız resim, video ve APK'da
+- APK yükleme: bir APK'ya dokununca uygulamanın ikonu, adı, sürümü ve yüklü sürümü görünüyor; Yükle / Güncelle ile Raf içinden kuruluyor
+- Favoriler, kategori, etiket ya da aramadan açılan klasörden geri çıkınca geldiğin yere dönüyorsun

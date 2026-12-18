@@ -15,8 +15,11 @@ class InstallReceiver : BroadcastReceiver() {
                               else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { context.startActivity(it) }
             }
-            PackageInstaller.STATUS_SUCCESS -> Updater.installFinished(true)
-            else -> Updater.installFinished(false)
+            PackageInstaller.STATUS_SUCCESS ->
+                if (intent.getBooleanExtra(ApkInstaller.EXTRA, false)) ApkInstaller.finished(true, null) else Updater.installFinished(true)
+            else ->
+                if (intent.getBooleanExtra(ApkInstaller.EXTRA, false)) ApkInstaller.finished(false, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+                else Updater.installFinished(false)
         }
     }
 }

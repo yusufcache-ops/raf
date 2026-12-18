@@ -127,6 +127,8 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.ApkSheet
+import com.lexi.raf.update.ApkInstaller
 import com.lexi.raf.ui.C
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.animation.core.CubicBezierEasing
@@ -289,6 +291,10 @@ private fun App(
     var storageOpen by rememberSaveable { mutableStateOf(false) }
     var big by remember { mutableStateOf<List<Entry>?>(null) }
     var origin by remember { mutableStateOf<NavOrigin?>(null) }
+    // APK yükleme
+    var apkFile by remember { mutableStateOf<File?>(null) }
+    var apkInfo by remember { mutableStateOf<ApkInstaller.Info?>(null) }
+    var apkBusy by remember { mutableStateOf(false) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
     var tagOpen by rememberSaveable { mutableStateOf<Int?>(null) }
     var shareOpen by rememberSaveable { mutableStateOf(false) }
@@ -475,6 +481,7 @@ private fun App(
                 pick.multiple -> selected = if (f.path in selected) selected - f.path else selected + f.path
                 else -> onPicked(listOf(f))
             }
+            f.extension.lowercase() == "apk" -> { apkFile = f; apkInfo = null; scope.launch { apkInfo = withContext(Dispatchers.IO) { ApkInstaller.info(ctx, f) } } }
             f.extension.lowercase() in Ops.archiveExts -> arcs = arcs + f
             previewKind(f.name) == PreviewKind.IMAGE -> {
                 // Aynı klasördeki resimler arasında kaydırarak geçilebilsin
@@ -571,6 +578,7 @@ private fun App(
     fun goBack() {
         when {
             stream != null -> stream = null
+            apkFile != null -> { if (!apkBusy) apkFile = null }
             viewer != null -> viewer = null
             arcs.isNotEmpty() -> arcs = arcs.dropLast(1)
             detail != null -> detail = null
@@ -599,7 +607,7 @@ private fun App(
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet || cleanOpen || tagsSheet) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || apkFile != null || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet || cleanOpen || tagsSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -1111,6 +1119,35 @@ private fun App(
             )
         }
     }
+
+    DisposableEffect(Unit) {
+        ApkInstaller.listener = { ok, msg ->
+            apkBusy = false
+            if (ok) { say("${apkInfo?.label ?: "Uygulama"} yüklendi"); apkFile = null; refresh++ }
+            else say(if (msg.isNullOrBlank()) "Yükleme iptal edildi" else "Yüklenemedi: $msg")
+        }
+        onDispose { ApkInstaller.listener = null }
+    }
+    ApkSheet(
+        apkFile, apkInfo, apkBusy,
+        onInstall = {
+            val f = apkFile
+            if (f != null) {
+                if (!ApkInstaller.allowed(ctx)) {
+                    say("Raf'a \"Bilinmeyen uygulamaları yükle\" izni ver, sonra tekrar dene")
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) }
+                } else {
+                    apkBusy = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { ApkInstaller.install(ctx, f) } }
+                        r.onFailure { apkBusy = false; say("Yüklenemedi: ${it.message ?: "bilinmeyen hata"}") }
+                    }
+                }
+            }
+        },
+        onOpenWith = { apkFile?.let { openFile(ctx, it)?.let(::say) }; apkFile = null },
+        onClose = { if (!apkBusy) apkFile = null },
+    )
 
     val u = update
     val sheet = when {
