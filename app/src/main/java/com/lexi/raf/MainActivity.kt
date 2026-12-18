@@ -22,7 +22,6 @@ import com.lexi.raf.data.sortEntries
 import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
 import com.lexi.raf.ui.AppsScreen
-import com.lexi.raf.ui.DualScreen
 import com.lexi.raf.ui.LocalHaze
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -295,7 +294,6 @@ private fun App(
     var inside by rememberSaveable { mutableStateOf(false) }
     var contentStatus by remember { mutableStateOf<String?>(null) }
     var appsOpen by rememberSaveable { mutableStateOf(false) }
-    var dual by rememberSaveable { mutableStateOf(false) }
     var netOpen by rememberSaveable { mutableStateOf(false) }
     var netConn by remember { mutableStateOf<NetConn?>(null) }
     var netMenu by remember { mutableStateOf<NetConn?>(null) }
@@ -584,7 +582,6 @@ private fun App(
             tab == Tab.HOME && cleanOpen -> { cleanOpen = false; cleanSel = emptySet() }
             tagsSheet -> tagsSheet = false
             tab == Tab.SETTINGS && appsOpen -> appsOpen = false
-            tab == Tab.FILES && dual -> dual = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
             tab == Tab.FILES && (category != null || favOpen || tagOpen != null) -> { category = null; favOpen = false; tagOpen = null; tab = Tab.HOME }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
@@ -600,7 +597,7 @@ private fun App(
     // Ekran içeriği bulanıklığın kaynağıdır; üstündeki çubuklar ve paneller onu bulanık gösterir
     val haze = LocalHaze.current
     // Alt menü görünürken içerik menünün üstünde biter (altından akmaz)
-    val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.SETTINGS && netOpen && netConn != null) &&
+    val navShown = !(tab == Tab.SETTINGS && netOpen && netConn != null) &&
         !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
         !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
     val area = Modifier.fillMaxSize()
@@ -652,20 +649,10 @@ private fun App(
                 onTag = ::openTag,
                 onFile = { openAny(it) },
             )
-            Tab.FILES -> if (dual) DualScreen(
-                startA = dir, startB = internalRoot, vols = vols, prefs = prefs, refresh = refresh + resumeTick,
-                onClose = { dual = false },
-                onOpenFile = ::openAny,
-                onTransfer = { files, dest, move ->
-                    val cl = Clip(files, move)
-                    if (Ops.clashes(files, dest).isNotEmpty()) clashAsk = cl to dest else paste(cl, dest, Clash.KEEP_BOTH)
-                },
-                onDelete = ::askDelete,
-            ) else BrowserScreen(
+            Tab.FILES -> BrowserScreen(
                 navKey = if (tagOpen != null) "#etiket$tagOpen" else if (favOpen) "#favori" else category?.let { "#" + it.name } ?: dir.path,
                 animate = prefs.anim,
                 tagDots = { path -> prefs.tags[path].orEmpty().sorted().map { TagColors[it] } },
-                onDual = if (category == null && !favOpen && tagOpen == null) ({ selected = emptySet(); clip = null; dual = true }) else null,
                 title = if (tagOpen != null) prefs.tagNames[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
                 crumbs = if (category != null || favOpen || tagOpen != null) emptyList() else crumbs(dir, vols),
                 emptyText = if (tagOpen != null) "Bu etikette öğe yok" to "Bir öğenin ⋮ panelinden etiket ekleyebilirsin." else if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
@@ -763,7 +750,6 @@ private fun App(
 
     val c = clip
     when {
-        tab == Tab.FILES && dual -> {}
         tab == Tab.SETTINGS && netOpen && netConn != null -> {}
         tab == Tab.FILES && selected.isNotEmpty() -> {
             val sf = selectedFiles()

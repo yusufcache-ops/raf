@@ -75,7 +75,6 @@ fun BrowserScreen(
     onStartSelect: () -> Unit,
     onEndSelect: () -> Unit,
     onSelectAll: () -> Unit,
-    onDual: (() -> Unit)? = null,
     tagDots: (String) -> List<Color> = { emptyList() },
     emptyText: Pair<String, String> = "Dosya bulunamadı" to "Bu türde dosya yok.",
     navKey: String = "", animate: Boolean = true,
@@ -95,7 +94,6 @@ fun BrowserScreen(
                 }
             }
         } else TopBar(title, onBack) {
-            if (onDual != null) RoundButton("M4 5h16v6H4zM4 13h16v6H4z", onDual)
             if (state is DirState.Ready && state.items.isNotEmpty()) {
                 Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp, onStartSelect).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                     Text("Seç", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))

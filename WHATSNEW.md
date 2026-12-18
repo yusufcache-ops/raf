@@ -1,2 +1,1 @@
-- Ana sayfadan Favoriler, Uygulamalar ve Ağ kartı kaldırıldı (Favoriler alt panelde)
-- Uygulamalar ile Ağ ve paylaşım artık Ayarlar > Dosyalar bölümünde
+- Çift panel kaldırıldı
