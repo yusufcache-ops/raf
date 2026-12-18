@@ -1,1 +1,2 @@
-- Ana sayfadaki depolama özetinin köşelerde kesilen yazı ve çubuğu düzeltildi
+- Ana sayfa sadeleşti: depolama özeti küçük bir kartta, kategoriler daha kompakt, Favoriler / Uygulamalar / Ağ tek kartta, etiketler küçüldü
+- Depolama dağılımı açıklaması Depolama ekranına taşındı

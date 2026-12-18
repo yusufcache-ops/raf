@@ -1,5 +1,9 @@
 package com.lexi.raf.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +49,14 @@ fun StorageScreen(
                         Text("/ ${sizeText(vol.total)}", style = T.body.copy(color = C.muted), modifier = Modifier.padding(bottom = 6.dp))
                     }
                     Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg4, other to C.segOther), 10)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        listOf("Görseller" to C.seg1, "Videolar" to C.accent, "Belgeler" to C.seg4, "Diğer" to C.segOther).forEach { (n, col) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(8.dp).background(col, RoundedCornerShape(4.dp)))
+                                Text(n, style = T.tiny)
+                            }
+                        }
+                    }
                     Text(
                         if (low) "${sizeText(vol.free)} boş · depolama neredeyse dolu" else "${sizeText(vol.free)} boş",
                         style = T.small.copy(color = if (low) C.danger else C.soft, fontWeight = T.bodyM.fontWeight),

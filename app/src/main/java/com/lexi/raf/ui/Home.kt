@@ -2,6 +2,8 @@
 
 package com.lexi.raf.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
@@ -66,8 +68,8 @@ fun HomeScreen(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 180.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Dosyalar", style = T.h1, modifier = Modifier.weight(1f))
@@ -110,20 +112,19 @@ fun HomeScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Kategoriler", style = T.h2)
             Category.entries.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { c ->
                         Column(
-                            Modifier.weight(1f).heightIn(min = 104.dp).glass(20.dp).tap(20.dp) { onCategory(c) }.padding(14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
+                            Modifier.weight(1f).glass(18.dp).tap(18.dp) { onCategory(c) }.padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Glyph(catIcon.getValue(c), C.text)
-                            Spacer(Modifier.height(12.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(c.label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1)
-                                Text(stats?.sizes?.get(c)?.let(::sizeText) ?: if (stats == null) "…" else "0 B", style = T.tiny)
+                            Glyph(catIcon.getValue(c), C.text, size = 20.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(c.label, style = T.bodyM.copy(fontSize = 13.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stats?.sizes?.get(c)?.let(::sizeText) ?: if (stats == null) "…" else "0 B", style = T.tiny.copy(fontWeight = FontWeight.Normal))
                             }
                         }
                     }
@@ -131,44 +132,24 @@ fun HomeScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onFavs).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Glyph(Ic.star, C.accent)
-            Text("Favoriler", style = T.bodyM, modifier = Modifier.weight(1f))
-            Text("$favCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
-            Glyph(Ic.chevron, C.muted, size = 18.dp)
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onApps).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Glyph(Ic.grid, C.accent)
-            Text("Uygulamalar", style = T.bodyM, modifier = Modifier.weight(1f))
-            Glyph(Ic.chevron, C.muted, size = 18.dp)
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onNet).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Glyph(IC_NET, C.accent)
-            Text("Ağ ve paylaşım", style = T.bodyM, modifier = Modifier.weight(1f))
-            if (netCount > 0) Text("$netCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
-            Glyph(Ic.chevron, C.muted, size = 18.dp)
-        }
+        // Hızlı erişim: tek kartta ayraçlı satırlar
+        Column(Modifier.fillMaxWidth().glass(20.dp).padding(horizontal = 16.dp)) {
+            QuickRow(Ic.star, "Favoriler", if (favCount > 0) "$favCount" else null, onFavs)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+            QuickRow(Ic.grid, "Uygulamalar", null, onApps)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+            QuickRow(IC_NET, "Ağ ve paylaşım", if (netCount > 0) "$netCount" else null, onNet)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Etiketler", style = T.h2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tagNames.forEachIndexed { i, n ->
                     Row(
-                        Modifier.height(44.dp).glass(22.dp).tap(22.dp) { onTag(i) }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.height(36.dp).glass(18.dp).tap(18.dp) { onTag(i) }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Box(Modifier.size(10.dp).background(TagColors[i], RoundedCornerShape(5.dp)))
+                        Box(Modifier.size(8.dp).background(TagColors[i], RoundedCornerShape(4.dp)))
                         Text(n, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                         Text("${tagCounts.getOrElse(i) { 0 }}", style = T.tiny)
                     }
@@ -177,7 +158,7 @@ fun HomeScreen(
         }
 
         if (!stats?.recents.isNullOrEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Son dosyalar", style = T.h2, modifier = Modifier.padding(bottom = 6.dp))
                 stats!!.recents.forEach { f ->
                     ItemRow(false, extOf(f.name), f.name, "${sizeText(f.length())} · ${dateText(f.lastModified())}") { onFile(f) }
@@ -196,26 +177,34 @@ private fun StorageCard(v: Volume, stats: MediaStats?, onClick: () -> Unit) {
     val other = (v.used / total - img - vid - doc).coerceAtLeast(0f)
     val freeLow = v.free < v.total / 10
     Column(
-        Modifier.fillMaxWidth().tap(0.dp, onClick).padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxWidth().glass(22.dp).tap(22.dp, onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Text("Dahili depolama", style = T.small, modifier = Modifier.weight(1f))
-            Text("${sizeText(v.free)} boş", style = T.small.copy(color = if (freeLow) C.danger else C.soft, fontWeight = T.bodyM.fontWeight))
-        }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(sizeText(v.used), style = T.big)
-            Text("/ ${sizeText(v.total)}", style = T.body.copy(color = C.muted), modifier = Modifier.padding(bottom = 6.dp))
-        }
-        Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg4, other to C.segOther), 10)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            listOf("Görseller" to C.seg1, "Videolar" to C.accent, "Belgeler" to C.seg4, "Diğer" to C.segOther).forEach { (n, col) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(8.dp).background(col, RoundedCornerShape(4.dp)))
-                    Text(n, style = T.tiny)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Dahili depolama", style = T.small)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(sizeText(v.used), style = T.big.copy(fontSize = 28.sp))
+                    Text("/ ${sizeText(v.total)}", style = T.small.copy(fontSize = 14.sp), modifier = Modifier.padding(bottom = 5.dp))
                 }
             }
+            Text("${sizeText(v.free)} boş", style = T.small.copy(color = if (freeLow) C.danger else C.soft, fontWeight = T.bodyM.fontWeight), modifier = Modifier.padding(bottom = 5.dp))
         }
+        Bar(listOf(img to C.seg1, vid to C.accent, doc to C.seg4, other to C.segOther), 6)
+    }
+}
+
+/** Ana sayfadaki hızlı erişim satırı. */
+@Composable
+private fun QuickRow(d: String, label: String, value: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(0.dp, onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Glyph(d, C.accent, size = 20.dp)
+        Text(label, style = T.bodyM, modifier = Modifier.weight(1f))
+        if (value != null) Text(value, style = T.small.copy(fontSize = 14.sp))
+        Glyph(Ic.chevron, C.muted, size = 18.dp)
     }
 }
 
