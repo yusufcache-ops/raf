@@ -11,6 +11,14 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,3 +110,19 @@ fun Modifier.glass(radius: Dp, fill: Color = C.glass, line: Color = C.glassLine)
     val s = RoundedCornerShape(radius)
     return this.background(fill, s).border(1.dp, line, s)
 }
+
+/** Bulanıklığın kaynağı (ekran içeriği). Kaynağın kendi içinde null olur: orada düz cam kullanılır. */
+val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Buzlu cam: arkasındaki içeriği bulanıklaştırır (alt çubuk, paneller, bildirim kartları).
+ * Bulanıklık kullanılamıyorsa [fallback] dolgusuyla düz cama döner.
+ */
+fun Modifier.frost(shape: Shape, tint: Color, fallback: Color, line: Color? = C.glassLine): Modifier = composed {
+    val haze = LocalHaze.current
+    val base = if (haze == null) Modifier.background(fallback, shape)
+    else Modifier.clip(shape).hazeChild(haze, HazeStyle(backgroundColor = C.bg, tint = HazeTint(tint), blurRadius = 22.dp, noiseFactor = 0f))
+    if (line == null) this.then(base) else this.then(base).border(1.dp, line, shape)
+}
+
+fun Modifier.frost(radius: Dp, tint: Color, fallback: Color): Modifier = frost(RoundedCornerShape(radius), tint, fallback)

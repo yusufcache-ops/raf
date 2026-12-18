@@ -57,7 +57,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
             if (e == null) return@AnimatedVisibility
             Column(
                 Modifier.fillMaxWidth()
-                    .background(C.sheet, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = Color(0xC7181526), fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

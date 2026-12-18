@@ -23,6 +23,13 @@ import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
 import com.lexi.raf.ui.AppsScreen
 import com.lexi.raf.ui.DualScreen
+import com.lexi.raf.ui.LocalHaze
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import com.lexi.raf.ui.NetScreen
 import com.lexi.raf.ui.NetFormDialog
 import com.lexi.raf.ui.RemoteScreen
@@ -119,8 +126,11 @@ class MainActivity : ComponentActivity() {
         val prefs = Prefs(this)
         setContent {
             RafTheme {
-                Backdrop {
-                    if (hasAccess) App(prefs, resumeTick, ::openAccessSettings) else PermissionScreen(onGrant = ::openAccessSettings)
+                val haze = remember { HazeState() }
+                CompositionLocalProvider(LocalHaze provides haze) {
+                    Backdrop {
+                        if (hasAccess) App(prefs, resumeTick, ::openAccessSettings) else PermissionScreen(onGrant = ::openAccessSettings)
+                    }
                 }
             }
         }
@@ -319,6 +329,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
     fun toggle(e: Entry) { selected = if (e.file.path in selected) selected - e.file.path else selected + e.file.path }
 
+    // Ekran içeriği bulanıklığın kaynağıdır; üstündeki çubuklar ve paneller onu bulanık gösterir
+    val haze = LocalHaze.current
+    Box(if (haze != null) Modifier.fillMaxSize().haze(haze) else Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalHaze provides null) {
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
             Tab.HOME -> if (netOpen) {
@@ -426,6 +440,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
                 else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true })
         }
+    }
+
+    }
     }
 
     val c = clip

@@ -173,7 +173,7 @@ fun OptionSheet(visible: Boolean, title: String, options: List<SheetOption>, onC
         AnimatedVisibility(visible, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(C.sheet, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                    .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = Color(0xC7181526), fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -211,7 +211,7 @@ fun Toast(msg: ToastMsg?, onUndo: () -> Unit) {
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(msg != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).glass(18.dp, fill = C.toast).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).frost(18.dp, tint = Color(0xB3241F38), fallback = C.toast).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(last?.text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f).padding(vertical = 10.dp))
@@ -230,7 +230,7 @@ fun Toast(msg: ToastMsg?, onUndo: () -> Unit) {
 fun JobCard(text: String?, progress: Float) {
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(text != null, enter = fadeIn(), exit = fadeOut()) {
-            Column(Modifier.fillMaxWidth().glass(18.dp, fill = C.toast).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().frost(18.dp, tint = Color(0xB3241F38), fallback = C.toast).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row {
                     Text(text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f))
                     Text("%${(progress * 100).toInt()}", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
@@ -284,7 +284,7 @@ data class BarAction(val label: String, val d: String, val danger: Boolean = fal
 fun ActionBar(actions: List<BarAction>) {
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).glass(26.dp, fill = Color(0xC7141120))
+            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x99141120), fallback = Color(0xC7141120))
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -308,7 +308,7 @@ fun ActionBar(actions: List<BarAction>) {
 fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () -> Unit) {
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).glass(26.dp, fill = Color(0xC7141120))
+            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x99141120), fallback = Color(0xC7141120))
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),

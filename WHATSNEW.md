@@ -1,3 +1,3 @@
-- RAR ve 7Z arşivleri açılır: ⋮ panelinde "Buraya çıkar" (şifreli arşivler desteklenmez)
-- SMB eklerken "Bul" düğmesi sunucudaki paylaşımları listeler
-- SMB'deki video ve ses dosyaları indirilmeden, doğrudan ağdan oynatılır
+- Gerçek cam bulanıklığı: alt çubuk, işlem çubukları, alttan açılan paneller ve bildirim kartları arkalarındaki içeriği bulanık gösterir
+- RAR ve 7Z arşivleri açılır (⋮ panelinde "Buraya çıkar")
+- SMB eklerken "Bul" düğmesi paylaşımları listeler; SMB'deki video ve ses indirilmeden oynatılır

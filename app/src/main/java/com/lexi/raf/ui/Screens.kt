@@ -169,7 +169,7 @@ enum class Tab(val label: String, val d: String) {
 fun NavBar(current: Tab, onSelect: (Tab) -> Unit) {
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).glass(26.dp, fill = C.bar)
+            Modifier.fillMaxWidth().height(68.dp).frost(26.dp, tint = Color(0x8C141120), fallback = C.bar)
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
