@@ -1,5 +1,6 @@
 package com.lexi.raf
 
+import com.lexi.raf.data.Arc
 import com.lexi.raf.data.Clash
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
@@ -178,6 +179,39 @@ class RafTest {
         // Bozuk dosya: anlaşılır hata, klasör bırakmaz
         val bad = File(root, "Bozuk.rar").apply { writeText("rar değil") }
         assertTrue(runCatching { Ops.extract(bad) {} }.isFailure); assertTrue(!File(root, "Bozuk").exists())
+    }
+
+    @Test fun arsivIcindeGez() {
+        val root = tmp(); val src = File(root, "Proje").apply { mkdirs() }
+        File(src, "oku.txt").writeText("merhaba"); File(src, "resimler/tatil").mkdirs()
+        File(src, "resimler/a.txt").writeText("a"); File(src, "resimler/tatil/b.txt").writeText("bb")
+        val z = File(root, "Proje.zip"); Ops.zip(listOf(src), z) {}
+        val all = Arc.list(z)
+        assertEquals(listOf("Proje"), Arc.children(all, "").map { it.name })
+        assertEquals(listOf("resimler", "oku.txt"), Arc.children(all, "Proje").map { it.name })
+        assertEquals(listOf("tatil", "a.txt"), Arc.children(all, "Proje/resimler").map { it.name })
+        assertEquals(2L, all.first { it.path == "Proje/resimler/tatil/b.txt" }.size)
+        // Seçilenleri bulunduğu klasöre göre çıkar; var olanın üzerine yazma
+        val dest = File(root, "hedef").apply { mkdirs() }; File(dest, "oku.txt").writeText("eski")
+        var last = 0f
+        assertEquals(2, Arc.extract(z, setOf("Proje/oku.txt", "Proje/resimler"), "Proje", dest) { last = it })
+        assertEquals(1f, last)
+        assertEquals("eski", File(dest, "oku.txt").readText()); assertEquals("merhaba", File(dest, "oku (2).txt").readText())
+        assertEquals("bb", File(dest, "resimler/tatil/b.txt").readText()); assertEquals("a", File(dest, "resimler/a.txt").readText())
+        // RAR ve 7Z listeleme
+        assertEquals(listOf("FILE1.TXT", "FILE2.TXT"), Arc.children(Arc.list(fixture("ornek-rar5.rar", root)), "").map { it.name })
+        assertEquals("Şifreli arşivler desteklenmiyor", runCatching { Arc.list(fixture("ornek-sifreli.rar", root)) }.exceptionOrNull()?.message)
+        val s7 = File(root, "Paket.7z")
+        org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(s7).use { o ->
+            for ((name, text) in listOf("a.txt" to "merhaba", "alt/b.txt" to "dünya")) {
+                val e = org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry(); e.name = name
+                o.putArchiveEntry(e); o.write(text.toByteArray()); o.closeArchiveEntry()
+            }
+        }
+        assertEquals(listOf("alt", "a.txt"), Arc.children(Arc.list(s7), "").map { it.name })
+        val d7 = File(root, "d7")
+        assertEquals(1, Arc.extract(s7, setOf("alt/b.txt"), "alt", d7) {})
+        assertEquals("dünya", File(d7, "b.txt").readText())
     }
 
     @Test fun agYardimcilari() {

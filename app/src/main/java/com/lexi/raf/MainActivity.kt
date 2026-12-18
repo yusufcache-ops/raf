@@ -39,6 +39,9 @@ import com.lexi.raf.data.NetType
 import com.lexi.raf.data.PreviewKind
 import com.lexi.raf.data.RandomSource
 import com.lexi.raf.ui.StreamScreen
+import com.lexi.raf.ui.ArchiveScreen
+import com.lexi.raf.data.Arc
+import androidx.compose.runtime.key
 import com.lexi.raf.data.RemoteEntry
 import com.lexi.raf.data.joinPath
 import com.lexi.raf.data.netError
@@ -193,6 +196,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var netForm by remember { mutableStateOf<NetConn?>(null) }
     var netFormOpen by remember { mutableStateOf(false) }
     var stream by remember { mutableStateOf<StreamReq?>(null) }
+    var arcs by remember { mutableStateOf<List<File>>(emptyList()) } // açık arşivler; iç içe arşivde sonuncusu görünür
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
     var viewer by remember { mutableStateOf<File?>(null) }
@@ -214,6 +218,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         delay(250)
         results = withContext(Dispatchers.IO) { searchFiles(ctx, query, filter, prefs.showHidden) }
     }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { File(ctx.cacheDir, "arsiv").deleteRecursively() } }
     LaunchedEffect(toast) { if (toast != null) { delay(if (toast?.undo != null) 5000 else 2500); toast = null } }
 
     val internalRoot = vols.firstOrNull()?.root ?: Environment.getExternalStorageDirectory()
@@ -246,7 +251,13 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); favOpen = false; category = c; tab = Tab.FILES }
     fun openFavs() { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = true; tab = Tab.FILES }
     /** Önizlenebilen dosyayı uygulama içinde, diğerlerini uygun uygulamayla açar. */
-    fun openAny(f: File) { if (previewKind(f.name) != null) viewer = f else openFile(ctx, f)?.let { say(it) } }
+    fun openAny(f: File) {
+        when {
+            f.extension.lowercase() in Ops.archiveExts -> arcs = arcs + f
+            previewKind(f.name) != null -> viewer = f
+            else -> openFile(ctx, f)?.let { say(it) }
+        }
+    }
 
     /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
     fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
@@ -306,6 +317,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         when {
             stream != null -> stream = null
             viewer != null -> viewer = null
+            arcs.isNotEmpty() -> arcs = arcs.dropLast(1)
             detail != null -> detail = null
             trashMenu != null -> trashMenu = null
             appMenu != null -> appMenu = null
@@ -323,7 +335,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty()) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -370,7 +382,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                     onDelete = { dirPath, entries -> if (entries.isNotEmpty()) dialog = Dlg.NetDelete(nc, dirPath, entries) },
                     onRename = { dirPath, e -> dialog = Dlg.NetRename(nc, dirPath, e) },
                     onMkdir = { dirPath -> dialog = Dlg.NetMkdir(nc, dirPath) },
-                    backEnabled = viewer == null && stream == null,
+                    backEnabled = viewer == null && stream == null && arcs.isEmpty(),
                 )
             } else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (storageOpen) StorageScreen(
@@ -613,6 +625,38 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             confirm = "Boşalt", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; val all = trashItems.orEmpty(); runJob("Boşaltılıyor") { Trash.purge(all); say("Çöp kutusu boşaltıldı") } }
         null -> {}
+    }
+
+    arcs.lastOrNull()?.let { a ->
+        // Önbellekteki (ağdan ya da başka arşivden gelen) arşivler İndirilenler/Raf'a, diğerleri kendi klasörüne çıkar
+        val destParent = if (a.path.startsWith(ctx.cacheDir.path)) File(internalRoot, "Download/Raf") else a.parentFile ?: File(internalRoot, "Download/Raf")
+        key(a.path) {
+            ArchiveScreen(
+                archive = a, backEnabled = viewer == null && stream == null,
+                onClose = { arcs = arcs.dropLast(1) },
+                onOpen = { e ->
+                    runJob("Açılıyor") { prog ->
+                        val out = File(ctx.cacheDir, "arsiv/${System.nanoTime()}")
+                        Arc.extract(a, setOf(e.path), e.parent, out, prog)
+                        openAny(File(out, e.name))
+                    }
+                },
+                onExtract = { paths, base ->
+                    runJob("Çıkarılıyor") { prog ->
+                        val n = Arc.extract(a, paths, base, destParent, prog)
+                        say("$n öğe ${destParent.name} klasörüne çıkarıldı")
+                    }
+                },
+                onExtractAll = { top ->
+                    runJob("Çıkarılıyor") { prog ->
+                        destParent.mkdirs()
+                        val dir = File(destParent, Ops.uniqueName(destParent, a.nameWithoutExtension))
+                        try { Arc.extract(a, top, "", dir, prog) } catch (e: Exception) { dir.deleteRecursively(); throw e }
+                        say("${dir.name} klasörüne çıkarıldı")
+                    }
+                },
+            )
+        }
     }
 
     stream?.let { s ->

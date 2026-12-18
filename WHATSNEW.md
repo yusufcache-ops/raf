@@ -1,3 +1,3 @@
-- Gerçek cam bulanıklığı: alt çubuk, işlem çubukları, alttan açılan paneller ve bildirim kartları arkalarındaki içeriği bulanık gösterir
-- RAR ve 7Z arşivleri açılır (⋮ panelinde "Buraya çıkar")
-- SMB eklerken "Bul" düğmesi paylaşımları listeler; SMB'deki video ve ses indirilmeden oynatılır
+- Arşivler uygulama içinde açılır: ZIP, RAR ya da 7Z dosyasına dokun, içinde klasör gibi gezin
+- Arşivdeki dosyaya dokununca çıkarmadan açılır (resim, PDF, video, metin…)
+- Basılı tutup seçerek yalnızca istediklerini çıkar ya da "Tümünü çıkar" de; var olan dosyaların üzerine yazılmaz
