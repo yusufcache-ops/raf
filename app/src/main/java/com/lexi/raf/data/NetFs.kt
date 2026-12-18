@@ -39,6 +39,8 @@ fun openFs(c: NetConn): RemoteFs = when (c.type) {
 /** Hatanın kullanıcıya gösterilecek hali. */
 fun netError(e: Throwable): String = when {
     e is NetAuthException -> e.message!!
+    // Paylaşım listesi kütüphanesi hata bildirirken Android'de bulunmayan bir sınıfa (java.rmi) başvuruyor
+    e is LinkageError -> "Sunucu beklenmeyen bir yanıt verdi; paylaşım adını elle yazmayı dene"
     e is UnknownHostException -> "Sunucu bulunamadı: adresi kontrol et"
     e is ConnectException || e is NoRouteToHostException || e is SocketTimeoutException -> "Sunucuya ulaşılamadı: aynı ağda mısın, sunucu açık mı?"
     e is SMBApiException && e.status == NtStatus.STATUS_LOGON_FAILURE -> "Kullanıcı adı ya da şifre yanlış"

@@ -25,3 +25,4 @@
 -dontwarn javax.lang.model.**
 -dontwarn sun.misc.**
 -dontwarn org.osgi.**
+-dontwarn java.rmi.**
