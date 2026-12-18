@@ -1,0 +1,1 @@
+- Raf'ın ilk sürümü: izin ekranı, depolama özeti ve uygulama içi güncelleme
