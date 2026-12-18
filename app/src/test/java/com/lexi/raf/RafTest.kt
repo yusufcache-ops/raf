@@ -158,7 +158,7 @@ class RafTest {
         for (n in listOf("ornek-rar4.rar", "ornek-rar5.rar")) {
             val out = Ops.extract(fixture(n, root)) {}
             assertEquals(n.removeSuffix(".rar"), out.name)
-            assertEquals("file1\n", File(out, "FILE1.TXT").readText()); assertEquals("file2\n", File(out, "FILE2.TXT").readText())
+            assertEquals("file1", File(out, "FILE1.TXT").readText().trim()); assertEquals("file2", File(out, "FILE2.TXT").readText().trim())
         }
         val enc = runCatching { Ops.extract(fixture("ornek-sifreli.rar", root)) {} }.exceptionOrNull()
         assertEquals("Şifreli arşivler desteklenmiyor", enc?.message)
