@@ -382,8 +382,13 @@ class RafTest {
         // PNG ve WAV başlıkları, PDF yapısı, docx içerik araması, büyük günlük salt okunur, yinelenenler
         val png = File(d, "Resimler/Deniz.png").readBytes()
         assertEquals(0x89.toByte(), png[0]); assertEquals("IHDR", String(png, 12, 4)); assertEquals(640, java.nio.ByteBuffer.wrap(png, 16, 4).int)
-        val img = javax.imageio.ImageIO.read(File(d, "Resimler/Desen.png"))
-        assertEquals(512, img.width); assertEquals(0xB79CFF, img.getRGB(0, 0) and 0xFFFFFF)
+        // PNG'nin piksel verisini çöz: ilk satırın ilk pikseli desenin lila rengi
+        val desen = File(d, "Resimler/Desen.png").readBytes()
+        val idatAt = (8 until desen.size - 4).first { String(desen, it, 4) == "IDAT" }
+        val idatLen = java.nio.ByteBuffer.wrap(desen, idatAt - 4, 4).int
+        val raw = java.util.zip.InflaterInputStream(desen.inputStream(idatAt + 4, idatLen)).readBytes()
+        assertEquals(512 * (1 + 512 * 3), raw.size)
+        assertEquals(listOf(0, 0xB7, 0x9C, 0xFF), (0..3).map { raw[it].toInt() and 255 })
         assertEquals("RIFF", String(File(d, "Ses/Deneme sesi.wav").readBytes(), 0, 4))
         val pdf = String(File(d, "Belgeler/Deneme belgesi.pdf").readBytes(), Charsets.ISO_8859_1)
         assertTrue(pdf.startsWith("%PDF-1.4") && pdf.trimEnd().endsWith("%%EOF") && pdf.contains("/Count 2"))
