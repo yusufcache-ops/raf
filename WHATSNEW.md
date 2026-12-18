@@ -1,3 +1,3 @@
-- PDF önizleme: PDF dosyaları uygulama içinde sayfa sayfa açılır
-- Ağ konumlarında yeni klasör (+), yeniden adlandırma ve silme (seçince alttaki çubukta)
-- Ağdaki silme kalıcıdır: her seferinde onay istenir
+- RAR ve 7Z arşivleri açılır: ⋮ panelinde "Buraya çıkar" (şifreli arşivler desteklenmez)
+- SMB eklerken "Bul" düğmesi sunucudaki paylaşımları listeler
+- SMB'deki video ve ses dosyaları indirilmeden, doğrudan ağdan oynatılır

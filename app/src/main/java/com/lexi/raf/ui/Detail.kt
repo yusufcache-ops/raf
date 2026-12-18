@@ -92,7 +92,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(48.dp).glass(16.dp).tap(16.dp, actions.zip), contentAlignment = Alignment.Center) {
-                    Text(if (!e.isDir && e.ext == "ZIP") "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                    Text(if (!e.isDir && e.ext in setOf("ZIP", "RAR", "7Z")) "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(

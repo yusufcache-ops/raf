@@ -55,6 +55,9 @@ import com.lexi.raf.data.joinPath
 import com.lexi.raf.data.sortRemote
 import com.lexi.raf.sizeText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.lexi.raf.data.listShares
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -120,6 +123,9 @@ fun NetFormDialog(initial: NetConn?, onDismiss: () -> Unit, onSave: (NetConn) ->
     var user by remember { mutableStateOf(initial?.user ?: "") }
     var pass by remember { mutableStateOf(initial?.pass ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
+    var shares by remember { mutableStateOf<List<String>?>(null) }
+    var finding by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = Color(0x24FFFFFF)).padding(22.dp).verticalScroll(rememberScrollState()),
@@ -141,9 +147,37 @@ fun NetFormDialog(initial: NetConn?, onDismiss: () -> Unit, onSave: (NetConn) ->
                 Field("Sunucu", host, { host = it.trim() }, Modifier.weight(1f), hint = "192.168.1.10")
                 Field("Port", port, { port = it.filter(Char::isDigit).take(5) }, Modifier.weight(0.45f), number = true)
             }
-            if (type == NetType.SMB) Field("Paylaşım adı", share, { share = it }, hint = "Belgeler")
             Field("Kullanıcı adı", user, { user = it }, hint = if (type == NetType.SMB) "Boşsa misafir" else "Boşsa anonim")
             Field("Şifre", pass, { pass = it }, password = true)
+            if (type == NetType.SMB) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Field("Paylaşım adı", share, { share = it }, Modifier.weight(1f), hint = "Belgeler")
+                    Box(
+                        Modifier.height(48.dp).glass(14.dp).tap(14.dp) {
+                            error = netProblem(type, host, port, "x")
+                            if (error == null && !finding) {
+                                finding = true; shares = null
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { listShares(NetConn("", type, "", host.trim(), port.toInt(), "", user.trim(), pass)) } }
+                                    finding = false
+                                    r.onSuccess { shares = it; if (it.isEmpty()) error = "Bu sunucuda paylaşım bulunamadı" }.onFailure { error = netError(it) }
+                                }
+                            }
+                        }.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(if (finding) "Aranıyor…" else "Bul", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13)) }
+                }
+                shares?.takeIf { it.isNotEmpty() }?.let { list ->
+                    Column(Modifier.fillMaxWidth().glass(14.dp).padding(vertical = 4.dp)) {
+                        list.forEach { sh ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).tap(10.dp) { share = sh; shares = null }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(sh, style = T.body.copy(color = if (sh == share) C.accent else C.text), modifier = Modifier.weight(1f))
+                                if (sh == share) Glyph(Ic.check, C.accent, size = 18.dp, stroke = 2.2f)
+                            }
+                        }
+                    }
+                }
+            }
             if (type == NetType.FTP) Text("FTP şifreyi ve dosyaları ağda şifrelemeden gönderir; yalnızca güvendiğin ağda kullan.", style = T.tiny)
             error?.let { Text(it, style = T.small.copy(color = C.danger)) }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

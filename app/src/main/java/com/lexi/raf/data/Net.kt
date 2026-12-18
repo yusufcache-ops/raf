@@ -39,6 +39,13 @@ fun netProblem(type: NetType, host: String, port: String, share: String): String
     else -> null
 }
 
+/** Uzak dosyadan rastgele konumlu okuma (indirmeden oynatma için). */
+interface RandomSource : Closeable {
+    val size: Long
+    /** Okunan bayt sayısı; dosya sonunda -1. */
+    fun readAt(pos: Long, buf: ByteArray, off: Int, len: Int): Int
+}
+
 data class RemoteEntry(val name: String, val isDir: Boolean, val size: Long, val modified: Long)
 
 /** Uzak dosya sistemi. Yollar "/" ile ayrılır, başında "/" olmaz; "" köktür. */
@@ -52,6 +59,8 @@ interface RemoteFs : Closeable {
     /** Kalıcı olarak siler; klasörler içindekilerle birlikte silinir. */
     fun delete(path: String, isDir: Boolean)
     fun rename(from: String, to: String)
+    /** Destekleniyorsa (SMB) dosyayı rastgele okumaya açar; desteklenmiyorsa null. */
+    fun random(path: String): RandomSource? = null
 }
 
 fun joinPath(dir: String, name: String): String = if (dir.isEmpty()) name else "$dir/$name"
