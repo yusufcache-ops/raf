@@ -142,7 +142,7 @@ class RafTest {
         assertEquals(PreviewKind.TEXT, previewKind("Notlar.txt"))
         assertEquals(PreviewKind.VIDEO, previewKind("Tatil.mp4"))
         assertEquals(PreviewKind.AUDIO, previewKind("ses.mp3"))
-        assertEquals(PreviewKind.PDF, previewKind("Sözleşme.pdf")); assertNull(previewKind("README")); assertNull(previewKind("Tablo.xlsx"))
+        assertEquals(PreviewKind.PDF, previewKind("Sözleşme.pdf")); assertNull(previewKind("README")); assertEquals(PreviewKind.OFFICE, previewKind("Tablo.xlsx"))
     }
 
     @Test fun apkAdi() {
