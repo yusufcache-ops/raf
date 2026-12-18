@@ -13,6 +13,8 @@ import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.share.DiskShare
+import com.rapid7.client.dcerpc.mssrvs.ServerService
+import com.rapid7.client.dcerpc.transport.SMBTransportFactories
 import org.apache.commons.net.ftp.FTP
 import org.apache.commons.net.ftp.FTPClient
 import org.apache.commons.net.ftp.FTPReply
@@ -109,24 +111,45 @@ class FtpFs(c: NetConn) : RemoteFs {
     }
 }
 
+private fun smbClient() = SMBClient(
+    SmbConfig.builder()
+        .withTimeout(15, TimeUnit.SECONDS).withSoTimeout(20, TimeUnit.SECONDS)
+        .withSecurityProvider(BCSecurityProvider()) // Android'de NTLM için gereken MD4 yalnızca BouncyCastle'da var
+        .build()
+)
+
+/** "ALAN\kullanıcı" yazılabilir; kullanıcı boşsa misafir girişi. */
+private fun smbAuth(c: NetConn): AuthenticationContext {
+    val domain = c.user.substringBefore('\\', "")
+    val user = c.user.substringAfter('\\')
+    return if (user.isBlank()) AuthenticationContext.guest() else AuthenticationContext(user, c.pass.toCharArray(), domain)
+}
+
+/** Sunucudaki klasör paylaşımlarının adları (yazıcılar ve IPC hariç); gizli yönetim paylaşımları ($) sonda. */
+fun listShares(c: NetConn): List<String> {
+    val client = smbClient()
+    try {
+        client.connect(c.host, c.port).use { conn ->
+            val session = conn.authenticate(smbAuth(c))
+            return ServerService(SMBTransportFactories.SRVSVC.getTransport(session)).shares1
+                .filter { (it.type and 0x3) == 0 }
+                .map { it.netName }
+                .sortedWith(compareBy<String> { it.endsWith("$") }.thenBy { it.lowercase() })
+        }
+    } finally {
+        runCatching { client.close() }
+    }
+}
+
 class SmbFs(c: NetConn) : RemoteFs {
-    private val client = SMBClient(
-        SmbConfig.builder()
-            .withTimeout(15, TimeUnit.SECONDS).withSoTimeout(20, TimeUnit.SECONDS)
-            .withSecurityProvider(BCSecurityProvider()) // Android'de NTLM için gereken MD4 yalnızca BouncyCastle'da var
-            .build()
-    )
+    private val client = smbClient()
     private val conn: Connection = client.connect(c.host, c.port)
     private lateinit var share: DiskShare
     override val home: String = ""
 
     init {
         try {
-            // "ALAN\kullanıcı" yazılabilir
-            val domain = c.user.substringBefore('\\', "")
-            val user = c.user.substringAfter('\\')
-            val auth = if (user.isBlank()) AuthenticationContext.guest() else AuthenticationContext(user, c.pass.toCharArray(), domain)
-            share = conn.authenticate(auth).connectShare(c.share.trim().trim('/', '\\')) as? DiskShare ?: throw IOException("Bu paylaşım bir klasör değil")
+            share = conn.authenticate(smbAuth(c)).connectShare(c.share.trim().trim('/', '\\')) as? DiskShare ?: throw IOException("Bu paylaşım bir klasör değil")
         } catch (e: Exception) {
             runCatching { conn.close() }
             runCatching { client.close() }
@@ -163,6 +186,16 @@ class SmbFs(c: NetConn) : RemoteFs {
 
     override fun rename(from: String, to: String) {
         share.open(win(from), EnumSet.of(AccessMask.DELETE, AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { it.rename(win(to)) }
+    }
+
+    override fun random(path: String): RandomSource {
+        val f = share.openFile(win(path), EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+        val length = f.fileInformation.standardInformation.endOfFile
+        return object : RandomSource {
+            override val size = length
+            override fun readAt(pos: Long, buf: ByteArray, off: Int, len: Int): Int = if (pos >= length) -1 else f.read(buf, pos, off, len)
+            override fun close() { runCatching { f.close() } }
+        }
     }
 
     override fun close() {

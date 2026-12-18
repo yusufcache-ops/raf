@@ -28,6 +28,10 @@ import com.lexi.raf.ui.NetFormDialog
 import com.lexi.raf.ui.RemoteScreen
 import com.lexi.raf.data.NetConn
 import com.lexi.raf.data.NetOps
+import com.lexi.raf.data.NetType
+import com.lexi.raf.data.PreviewKind
+import com.lexi.raf.data.RandomSource
+import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.data.RemoteEntry
 import com.lexi.raf.data.joinPath
 import com.lexi.raf.data.netError
@@ -178,6 +182,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var netMenu by remember { mutableStateOf<NetConn?>(null) }
     var netForm by remember { mutableStateOf<NetConn?>(null) }
     var netFormOpen by remember { mutableStateOf(false) }
+    var stream by remember { mutableStateOf<StreamReq?>(null) }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
     var viewer by remember { mutableStateOf<File?>(null) }
@@ -278,8 +283,8 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun zipOrUnzip(files: List<File>) {
         selected = emptySet(); detail = null
         val single = files.singleOrNull()
-        if (single != null && single.isFile && single.extension.equals("zip", true)) {
-            runJob("Çıkarılıyor") { prog -> val d = Ops.unzip(single, prog); say("${d.name} klasörüne çıkarıldı") }
+        if (single != null && single.isFile && single.extension.lowercase() in Ops.archiveExts) {
+            runJob("Çıkarılıyor") { prog -> val d = Ops.extract(single, prog); say("${d.name} klasörüne çıkarıldı") }
         } else {
             val parent = files.first().parentFile ?: dir
             val name = Ops.uniqueName(parent, (single?.let { if (it.isDirectory) it.name else it.nameWithoutExtension } ?: "Arşiv") + ".zip")
@@ -289,6 +294,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     fun goBack() {
         when {
+            stream != null -> stream = null
             viewer != null -> viewer = null
             detail != null -> detail = null
             trashMenu != null -> trashMenu = null
@@ -322,7 +328,10 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                     conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
                     onBack = { netConn = null },
                     onOpenFile = { dirPath, e ->
-                        netJob("Açılıyor") { prog ->
+                        val kind = previewKind(e.name)
+                        // SMB'de video ve ses indirilmeden, doğrudan sunucudan oynatılır
+                        if (nc.type == NetType.SMB && (kind == PreviewKind.VIDEO || kind == PreviewKind.AUDIO)) stream = StreamReq(nc, joinPath(dirPath, e.name), e.name, e.size, kind == PreviewKind.VIDEO)
+                        else netJob("Açılıyor") { prog ->
                             val out = File(ctx.cacheDir, "ag").apply { deleteRecursively(); mkdirs() }
                             openFs(nc).use { NetOps.download(it, dirPath, listOf(e), out, prog) }
                             openAny(File(out, e.name))
@@ -347,7 +356,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                     onDelete = { dirPath, entries -> if (entries.isNotEmpty()) dialog = Dlg.NetDelete(nc, dirPath, entries) },
                     onRename = { dirPath, e -> dialog = Dlg.NetRename(nc, dirPath, e) },
                     onMkdir = { dirPath -> dialog = Dlg.NetMkdir(nc, dirPath) },
-                    backEnabled = viewer == null,
+                    backEnabled = viewer == null && stream == null,
                 )
             } else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (storageOpen) StorageScreen(
@@ -589,6 +598,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         null -> {}
     }
 
+    stream?.let { s ->
+        StreamScreen(s.name, s.size, s.video, onBack = { stream = null }, open = {
+            val fs = openFs(s.conn)
+            val r = try { fs.random(s.path) ?: throw IOException("Bu bağlantıda doğrudan oynatma yok") } catch (e: Exception) { runCatching { fs.close() }; throw e }
+            object : RandomSource by r { override fun close() { r.close(); runCatching { fs.close() } } }
+        })
+    }
+
     viewer?.let { f ->
         ViewerScreen(f, onBack = { viewer = null }, onShare = { shareFiles(ctx, listOf(f))?.let { say(it) } }, onOpenWith = { openFile(ctx, f, chooser = true)?.let { say(it) } })
     }
@@ -598,6 +615,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         UpdateDialog(u.info, onUpdate = { dismissedCode = u.info.code; Updater.install(ctx) }, onLater = { dismissedCode = u.info.code })
     }
 }
+
+/** Ağdan doğrudan oynatılacak dosya. */
+private data class StreamReq(val conn: NetConn, val path: String, val name: String, val size: Long, val video: Boolean)
 
 /** Kopyalanmak ya da taşınmak üzere bekleyen öğeler. */
 private data class Clip(val files: List<File>, val move: Boolean)

@@ -3,7 +3,14 @@ package com.lexi.raf.ui
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
+import android.media.MediaDataSource
 import android.media.MediaPlayer
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.lexi.raf.data.RandomSource
+import com.lexi.raf.data.netError
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -309,5 +316,90 @@ private fun AudioPreview(file: File, onError: () -> Unit) {
         MediaControls(pos, duration, playing,
             onToggle = { if (ready) runCatching { if (mp.isPlaying) { mp.pause(); playing = false } else { mp.start(); playing = true } } },
             onSeek = { f -> if (ready) runCatching { mp.seekTo((f * duration).toInt()); pos = (f * duration).toInt() } })
+    }
+}
+
+/** Ağdaki (SMB) video ve sesi indirmeden, doğrudan sunucudan oynatır. */
+@Composable
+fun StreamScreen(name: String, size: Long, video: Boolean, onBack: () -> Unit, open: () -> RandomSource) {
+    val mp = remember { MediaPlayer() }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var duration by remember { mutableIntStateOf(0) }
+    var pos by remember { mutableIntStateOf(0) }
+    var ratio by remember { mutableFloatStateOf(16f / 9f) }
+
+    DisposableEffect(Unit) {
+        var src: RandomSource? = null
+        var disposed = false
+        val worker = thread {
+            try {
+                val s = open()
+                src = s
+                if (disposed) return@thread
+                mp.setDataSource(object : MediaDataSource() {
+                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int = s.readAt(position, buffer, offset, size)
+                    override fun getSize(): Long = s.size
+                    override fun close() {}
+                })
+                mp.setOnPreparedListener { duration = it.duration; ready = true; it.start(); playing = true }
+                mp.setOnCompletionListener { playing = false; pos = duration }
+                mp.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
+                mp.setOnErrorListener { _, _, _ -> error = "Bu dosya oynatılamıyor"; true }
+                mp.prepareAsync()
+            } catch (e: Exception) {
+                error = netError(e)
+            }
+        }
+        onDispose {
+            disposed = true
+            thread { runCatching { worker.join(5000) }; runCatching { mp.release() }; runCatching { src?.close() } }
+        }
+    }
+    LaunchedEffect(playing) { while (playing) { pos = runCatching { mp.currentPosition }.getOrDefault(pos); delay(250) } }
+
+    Box(Modifier.fillMaxSize().background(C.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RoundButton(Ic.back, onBack)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(name, style = T.h2.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${if (video) "Video" else "Ses"} · ${sizeText(size)} · ağdan oynatılıyor", style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            val err = error
+            if (err != null) {
+                Column(Modifier.weight(1f).fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                    ExtCard(File(name), "Oynatılamadı")
+                    Text(err, style = T.small)
+                }
+            } else {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp, start = if (video) 0.dp else 20.dp, end = if (video) 0.dp else 20.dp), contentAlignment = Alignment.Center) {
+                    if (video) {
+                        val wide = ratio >= maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+                        AndroidView(
+                            modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(ratio, matchHeightConstraintsFirst = !wide),
+                            factory = { c ->
+                                SurfaceView(c).apply {
+                                    holder.addCallback(object : SurfaceHolder.Callback {
+                                        override fun surfaceCreated(h: SurfaceHolder) { runCatching { mp.setDisplay(h) } }
+                                        override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) {}
+                                        override fun surfaceDestroyed(h: SurfaceHolder) { runCatching { mp.setDisplay(null) } }
+                                    })
+                                }
+                            },
+                        )
+                        if (!ready) Text("Bağlanıyor…", style = T.small)
+                    } else ExtCard(File(name), if (ready) "Ses dosyası" else "Bağlanıyor…")
+                }
+                MediaControls(pos, duration, playing,
+                    onToggle = { if (ready) runCatching { if (mp.isPlaying) { mp.pause(); playing = false } else { mp.start(); playing = true } } },
+                    onSeek = { f -> if (ready) runCatching { mp.seekTo((f * duration).toInt()); pos = (f * duration).toInt() } })
+            }
+        }
     }
 }

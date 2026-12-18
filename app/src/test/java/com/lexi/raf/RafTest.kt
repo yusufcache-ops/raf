@@ -149,6 +149,37 @@ class RafTest {
         assertEquals("X 1 (2).apk", Ops.copyFile(src, File(d, "cikti"), "X 1.apk") {}.name)
     }
 
+    private fun fixture(name: String, dir: File): File =
+        File(dir, name).apply { writeBytes(RafTest::class.java.getResourceAsStream("/$name")!!.readBytes()) }
+
+    @Test fun rarVe7zCikar() {
+        val root = tmp()
+        // Örnek RAR dosyaları junrar projesinin test kaynaklarından (RAR4 ve RAR5)
+        for (n in listOf("ornek-rar4.rar", "ornek-rar5.rar")) {
+            val out = Ops.extract(fixture(n, root)) {}
+            assertEquals(n.removeSuffix(".rar"), out.name)
+            assertEquals("file1\n", File(out, "FILE1.TXT").readText()); assertEquals("file2\n", File(out, "FILE2.TXT").readText())
+        }
+        val enc = runCatching { Ops.extract(fixture("ornek-sifreli.rar", root)) {} }.exceptionOrNull()
+        assertEquals("Şifreli arşivler desteklenmiyor", enc?.message)
+        assertTrue(!File(root, "ornek-sifreli").exists()) // yarım kalan klasör temizlenir
+
+        val z = File(root, "Paket.7z")
+        org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(z).use { o ->
+            for ((name, text) in listOf("a.txt" to "merhaba", "alt/b.txt" to "dünya")) {
+                val e = org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry(); e.name = name
+                o.putArchiveEntry(e); o.write(text.toByteArray()); o.closeArchiveEntry()
+            }
+        }
+        var last = 0f
+        val out = Ops.extract(z) { last = it }
+        assertEquals(1f, last)
+        assertEquals("merhaba", File(out, "a.txt").readText()); assertEquals("dünya", File(out, "alt/b.txt").readText())
+        // Bozuk dosya: anlaşılır hata, klasör bırakmaz
+        val bad = File(root, "Bozuk.rar").apply { writeText("rar değil") }
+        assertTrue(runCatching { Ops.extract(bad) {} }.isFailure); assertTrue(!File(root, "Bozuk").exists())
+    }
+
     @Test fun agYardimcilari() {
         assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
         assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))

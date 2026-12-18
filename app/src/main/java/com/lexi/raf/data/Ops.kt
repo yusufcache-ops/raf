@@ -1,5 +1,9 @@
 package com.lexi.raf.data
 
+import com.github.junrar.Archive
+import com.github.junrar.exception.RarException
+import org.apache.commons.compress.PasswordRequiredException
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -128,6 +132,72 @@ object Ops {
                 }
             }
             srcs.forEach { add(it, it.name) }
+        }
+        progress(1f)
+    }
+
+    val archiveExts = setOf("zip", "rar", "7z")
+
+    /** Arşivi (ZIP, RAR, 7Z) yanındaki yeni bir klasöre çıkarır; yarım kalırsa oluşturduğu klasörü temizler. */
+    fun extract(archive: File, progress: (Float) -> Unit): File = when (archive.extension.lowercase(java.util.Locale.ROOT)) {
+        "rar" -> intoNewDir(archive) { dir -> unrar(archive, dir, progress) }
+        "7z" -> intoNewDir(archive) { dir -> un7z(archive, dir, progress) }
+        else -> unzip(archive, progress)
+    }
+
+    private fun intoNewDir(archive: File, block: (File) -> Unit): File {
+        val parent = archive.parentFile!!
+        val dir = File(parent, uniqueName(parent, archive.nameWithoutExtension))
+        if (!dir.mkdirs()) throw IOException("Klasör oluşturulamadı")
+        try { block(dir) } catch (e: Exception) { dir.deleteRecursively(); throw e }
+        return dir
+    }
+
+    private fun unrar(rar: File, dir: File, progress: (Float) -> Unit) {
+        try {
+            Archive(rar).use { a ->
+                if (a.isEncrypted) throw IOException("Şifreli arşivler desteklenmiyor")
+                val headers = a.fileHeaders
+                val total = headers.sumOf { it.fullUnpackSize }.coerceAtLeast(1)
+                var done = 0L
+                for (h in headers) {
+                    if (h.isEncrypted) throw IOException("Şifreli arşivler desteklenmiyor")
+                    val out = File(dir, h.fileName.replace('\\', '/'))
+                    if (!isInside(out, dir)) throw IOException("Arşivde güvensiz yol var")
+                    if (h.isDirectory) out.mkdirs() else {
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { a.extractFile(h, it) }
+                        done += h.fullUnpackSize; progress((done.toFloat() / total).coerceAtMost(1f))
+                    }
+                }
+            }
+        } catch (e: RarException) {
+            throw IOException("RAR açılamadı: dosya bozuk ya da biçimi desteklenmiyor")
+        }
+        progress(1f)
+    }
+
+    private fun un7z(archive: File, dir: File, progress: (Float) -> Unit) {
+        try {
+            SevenZFile.builder().setFile(archive).get().use { z ->
+                val total = z.entries.sumOf { it.size }.coerceAtLeast(1)
+                var done = 0L
+                val buf = ByteArray(256 * 1024)
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    val out = File(dir, e.name)
+                    if (!isInside(out, dir)) throw IOException("Arşivde güvensiz yol var")
+                    if (e.isDirectory) out.mkdirs() else {
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { o ->
+                            while (true) { val n = z.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; progress((done.toFloat() / total).coerceAtMost(1f)) }
+                        }
+                        if (e.hasLastModifiedDate) out.setLastModified(e.lastModifiedDate.time)
+                    }
+                }
+            }
+        } catch (e: PasswordRequiredException) {
+            throw IOException("Şifreli arşivler desteklenmiyor")
         }
         progress(1f)
     }
