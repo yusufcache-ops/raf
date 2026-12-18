@@ -5,7 +5,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 
-/** Ana sayfadaki kategoriler: her biri standart bir klasörü açar, boyutu tüm cihazdan hesaplanır. */
+/** Ana sayfadaki kategoriler: cihaz genelindeki dosya listeleri. */
 enum class Category(val label: String, val folder: String) {
     DOCS("Belgeler", Environment.DIRECTORY_DOCUMENTS),
     IMAGES("Görseller", Environment.DIRECTORY_PICTURES),
@@ -50,6 +50,8 @@ fun mediaStats(ctx: Context): MediaStats {
                 val name = c.getString(1) ?: path.substringAfterLast('/')
                 val cat = categoryOf(name, c.getInt(3), path)
                 if (cat != null) sizes[cat] = (sizes[cat] ?: 0L) + c.getLong(2)
+                // İndirilenler klasördür: içindeki görsel/belge de orada sayılır
+                if (cat != Category.DOWNLOADS && path.contains("/Download/")) sizes[Category.DOWNLOADS] = (sizes[Category.DOWNLOADS] ?: 0L) + c.getLong(2)
                 if (recents.size < 5 && !name.startsWith(".") && !path.contains("/Android/")) recents += File(path)
             }
         }

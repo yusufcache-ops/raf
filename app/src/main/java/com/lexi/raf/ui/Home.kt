@@ -44,6 +44,7 @@ fun HomeScreen(
     vols: List<Volume>,
     stats: MediaStats?,
     onSearch: () -> Unit,
+    onStorage: () -> Unit,
     onVolume: (Volume) -> Unit,
     onCategory: (Category) -> Unit,
     onFile: (File) -> Unit,
@@ -59,12 +60,12 @@ fun HomeScreen(
         }
 
         val internal = vols.firstOrNull()
-        if (internal != null) StorageCard(internal, stats) { onVolume(internal) }
+        if (internal != null) StorageCard(internal, stats, onStorage)
 
         if (internal != null && internal.free < internal.total / 10) {
             Row(
                 Modifier.fillMaxWidth().glass(18.dp, fill = Color(0x1FFFA8A8), line = Color(0x66FFA8A8))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .tap(18.dp, onStorage).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -73,6 +74,7 @@ fun HomeScreen(
                     Text("Depolama neredeyse dolu", style = T.bodyM.copy(color = C.dangerText))
                     Text("Yer açmak için büyük dosyalara göz at", style = T.small)
                 }
+                Glyph(Ic.chevron, C.muted, size = 18.dp)
             }
         }
 

@@ -10,6 +10,10 @@ import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
 import com.lexi.raf.data.Filter
 import com.lexi.raf.data.searchFiles
+import com.lexi.raf.data.categoryFiles
+import com.lexi.raf.data.biggestFiles
+import com.lexi.raf.data.sortEntries
+import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.TrashScreen
 import com.lexi.raf.data.dateText
 import com.lexi.raf.ui.ActionBar
@@ -137,6 +141,9 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var trashOpen by rememberSaveable { mutableStateOf(false) }
     var trashItems by remember { mutableStateOf<List<Trash.Item>?>(null) }
     var trashMenu by remember { mutableStateOf<Trash.Item?>(null) }
+    var category by rememberSaveable { mutableStateOf<Category?>(null) }
+    var storageOpen by rememberSaveable { mutableStateOf(false) }
+    var big by remember { mutableStateOf<List<Entry>?>(null) }
 
     DisposableEffect(Unit) {
         val l: (UpdateState) -> Unit = { update = it }
@@ -162,15 +169,22 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun volRootOf(f: File) = vols.firstOrNull { f.path == it.root.path || f.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
     val volRoot = volRootOf(dir)
 
-    LaunchedEffect(dir.path, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
+    LaunchedEffect(dir.path, category, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
         if (tab != Tab.FILES) return@LaunchedEffect
         if (dirState !is DirState.Ready) dirState = DirState.Loading
-        val items = withContext(Dispatchers.IO) { listDir(dir, prefs.showHidden, prefs.sort) }
+        val cat = category
+        val items = withContext(Dispatchers.IO) {
+            if (cat != null) sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort) else listDir(dir, prefs.showHidden, prefs.sort)
+        }
         dirState = if (items == null) DirState.Denied else DirState.Ready(items)
+    }
+    LaunchedEffect(storageOpen, refresh, prefs.showHidden) {
+        if (storageOpen) big = withContext(Dispatchers.IO) { biggestFiles(ctx, prefs.showHidden) }
     }
 
     fun say(text: String, undo: (() -> Unit)? = null) { toast = ToastMsg(text, undo) }
-    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); dirPath = f.path; tab = Tab.FILES }
+    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); category = null; dirPath = f.path; tab = Tab.FILES }
+    fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); category = c; tab = Tab.FILES }
 
     /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
     fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
@@ -235,11 +249,13 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             sortSheet -> sortSheet = false
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
+            tab == Tab.HOME && storageOpen -> storageOpen = false
+            tab == Tab.FILES && category != null -> { category = null; tab = Tab.HOME }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -247,23 +263,23 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
-            Tab.HOME -> HomeScreen(
+            Tab.HOME -> if (storageOpen) StorageScreen(
+                vol = vols.firstOrNull(), stats = stats, big = big,
+                onBack = { storageOpen = false },
+                onCategory = ::openCategory,
+                onOpen = { openFile(ctx, it.file)?.let(::say) },
+                onMore = { detail = it },
+            ) else HomeScreen(
                 vols = vols, stats = stats,
                 onSearch = { tab = Tab.SEARCH },
+                onStorage = { storageOpen = true },
                 onVolume = { openDir(it.root) },
-                onCategory = { c ->
-                    val f = File(internalRoot, c.folder)
-                    when {
-                        c == Category.ARCHIVES -> say("Arşiv listesi yakında geliyor")
-                        f.isDirectory -> openDir(f)
-                        else -> say("${c.label} klasörü bulunamadı")
-                    }
-                },
+                onCategory = ::openCategory,
                 onFile = { openFile(ctx, it)?.let(::say) },
             )
             Tab.FILES -> BrowserScreen(
-                title = if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
-                crumbs = crumbs(dir, vols),
+                title = category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
+                crumbs = if (category != null) emptyList() else crumbs(dir, vols),
                 state = dirState,
                 sort = prefs.sort,
                 grid = prefs.grid,
@@ -309,7 +325,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             BarAction("Sıkıştır", Ic.zip) { zipOrUnzip(selectedFiles()) },
             BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
         ))
-        tab == Tab.FILES && c != null -> PasteBar(
+        tab == Tab.FILES && c != null && category == null -> PasteBar(
             text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
             confirm = if (c.move) "Buraya taşı" else "Yapıştır",
             onCancel = { clip = null },
@@ -318,7 +334,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
     }
 
-    if (tab == Tab.FILES && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
+    if (tab == Tab.FILES && category == null && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
 
     JobCard(jobText, jobProgress)
     Toast(toast) { toast?.undo?.invoke() }

@@ -1,3 +1,3 @@
-- Arama: cihaz genelinde dosya ve klasör adı araması; Belgeler, Görseller, Videolar, Ses süzgeçleri; son aramalar
-- Çöp kutusu (Ayarlar > Çöp kutusu): geri yükleme, kalıcı silme, boşaltma; 30 günden eski öğeler kendiliğinden silinir
-- Arama sonuçlarında da detay paneli (⋮)
+- Kategoriler artık gerçek listeler: tüm belgeler, görseller, videolar, müzikler, indirilenler ve arşivler (ZIP, RAR, 7Z, APK…)
+- Depolama analizi: depolama kartına dokun; kategori boyutları ve en büyük 10 dosya
+- "Depolama neredeyse dolu" uyarısı depolama analizini açar
