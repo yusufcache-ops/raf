@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.text.BasicTextField
@@ -85,6 +86,7 @@ fun ItemBadge(isDir: Boolean, ext: String, size: Dp = 44.dp) {
 }
 
 /** Basılı tutmayı da destekleyen dokunma alanı. */
+@OptIn(ExperimentalFoundationApi::class)
 fun Modifier.tapLong(radius: Dp, onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = this.clip(RoundedCornerShape(radius)).then(
     composed {
         val src = remember { MutableInteractionSource() }
