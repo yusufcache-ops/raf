@@ -34,8 +34,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Listedeki küçük resimler: görsel ve videolarda dosyanın kendi önizlemesi, APK'da uygulamanın ikonu,
- * diğer dosyalarda o türü açan uygulamanın ikonu. Bulunamazsa Raf'ın kendi tür simgesi kalır.
+ * Listedeki küçük resimler: görsel ve videolarda dosyanın kendi önizlemesi, APK'da uygulamanın ikonu.
+ * Diğer türlerde (ve bulunamazsa) Raf'ın kendi tür simgesi kalır.
  */
 object Thumbs {
     enum class Kind { PHOTO, ICON }
@@ -45,20 +45,18 @@ object Thumbs {
         override fun sizeOf(key: String, value: Thumb) = value.bmp.width * value.bmp.height * 4
     }
     private val misses = HashSet<String>()
-    private val appIcons = HashMap<String, ImageBitmap?>()   // mime -> varsayılan uygulamanın ikonu
     private val gate = Semaphore(3)
 
     private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
     private val videoExt = setOf("mp4", "mkv", "webm", "mov", "3gp", "avi")
     private val apkExt = setOf("apk")
-    /** Kendi türü olan metin/kod dosyalarında Raf'ın simgesi daha anlaşılır; uygulama ikonu aranmaz. */
-    private val ownExt = setOf("txt", "md", "log", "json", "xml", "csv", "html", "htm", "css", "js", "kt", "java", "py", "yml", "yaml", "ini")
 
     private fun key(f: File) = f.path + "|" + f.lastModified()
 
     fun cached(f: File): Thumb? = cache.get(key(f))
 
-    fun wants(f: File): Boolean = f.extension.lowercase() !in ownExt
+    /** Yalnız görsel, video ve APK için küçük resim aranır; diğer türlerde Raf'ın kendi tür simgesi kalır. */
+    fun wants(f: File): Boolean = f.extension.lowercase().let { it in imageExt || it in videoExt || it in apkExt }
 
     suspend fun load(ctx: Context, f: File, px: Int): Thumb? {
         val k = key(f)
@@ -72,7 +70,7 @@ object Thumbs {
                         in imageExt -> ThumbnailUtils.createImageThumbnail(f, Size(px, px), null).let { Thumb(it.asImageBitmap(), Kind.PHOTO) }
                         in videoExt -> ThumbnailUtils.createVideoThumbnail(f, Size(px, px), null).let { Thumb(it.asImageBitmap(), Kind.PHOTO) }
                         in apkExt -> apkIcon(ctx, f, px)?.let { Thumb(it, Kind.ICON) }
-                        else -> handlerIcon(ctx, ext, px)?.let { Thumb(it, Kind.ICON) }
+                        else -> null
                     }
                 }.getOrNull()
             }
@@ -87,22 +85,6 @@ object Thumbs {
         val ai = info.applicationInfo ?: return null
         ai.sourceDir = f.path; ai.publicSourceDir = f.path
         return ai.loadIcon(pm)?.toBitmap(px)
-    }
-
-    /** Bu türü açan varsayılan uygulamanın (yoksa ilk uygun uygulamanın) ikonu; Raf'ın kendisi sayılmaz. */
-    private fun handlerIcon(ctx: Context, ext: String, px: Int): ImageBitmap? {
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: return null
-        synchronized(appIcons) { if (appIcons.containsKey(mime)) return appIcons[mime] }
-        val pm = ctx.packageManager
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://raf.onizleme/dosya.$ext"), mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val def = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-        val pick = def?.takeIf { it.packageName != "android" && it.packageName != ctx.packageName && !it.name.contains("Resolver") }
-            ?: pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-                .map { it.activityInfo }.firstOrNull { it.packageName != ctx.packageName && it.packageName != "android" }
-        val icon = pick?.loadIcon(pm)?.toBitmap(px)
-        synchronized(appIcons) { appIcons[mime] = icon }
-        return icon
     }
 
     private fun Drawable.toBitmap(px: Int): ImageBitmap {

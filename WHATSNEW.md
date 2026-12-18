@@ -1,3 +1,1 @@
-- Resim ve videolar listede küçük önizlemeyle görünüyor
-- APK dosyaları kendi uygulama ikonuyla görünüyor
-- Excel, Word, PDF gibi dosyalarda o türü açan uygulamanın ikonu görünüyor
+- Belge, arşiv ve diğer dosyalarda başka uygulamaların ikonları yerine yine Raf'ın kendi tür simgeleri görünüyor; resim/video önizlemeleri ve APK ikonları kaldı
