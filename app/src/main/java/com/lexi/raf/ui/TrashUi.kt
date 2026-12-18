@@ -33,7 +33,7 @@ fun TrashScreen(items: List<Trash.Item>?, onBack: () -> Unit, onEmpty: () -> Uni
         when {
             items == null -> {}
             items.isEmpty() -> EmptyState(Ic.trash, C.accent, "Çöp kutusu boş", "Sildiğin dosyalar önce buraya gelir.")
-            else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(items, key = { it.dir.path + it.id }) { t ->
                     val dir = t.file.isDirectory
                     val where = t.orig.substringBeforeLast('/').substringAfterLast("/0/", "").ifBlank { "Dahili depolama" }

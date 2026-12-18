@@ -119,8 +119,13 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                         Text("Birlikte aç", style = T.bodyM)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(48.dp).glass(16.dp).tap(16.dp, actions.zip), contentAlignment = Alignment.Center) {
-                    Text(if (!e.isDir && e.ext in setOf("ZIP", "RAR", "7Z")) "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f).height(48.dp).glass(16.dp).tap(16.dp, actions.zip), contentAlignment = Alignment.Center) {
+                        Text(if (!e.isDir && e.ext in setOf("ZIP", "ZİP", "RAR", "7Z")) "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                    }
+                    Box(Modifier.weight(1f).height(48.dp).glass(16.dp).tap(16.dp, actions.shortcut), contentAlignment = Alignment.Center) {
+                        Text("Ana ekrana ekle", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
@@ -140,7 +145,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
-                        if (e.isDir) BarAction("Ana ekrana", Ic.home, onClick = actions.shortcut) else BarAction("Paylaş", Ic.share, onClick = actions.share),
+                        BarAction("Paylaş", Ic.share, onClick = actions.share),
                         BarAction("Yeniden adlandır", Ic.rename, onClick = actions.rename),
                         BarAction("Sil", Ic.trash, danger = true, onClick = actions.delete),
                     ).forEach { a ->

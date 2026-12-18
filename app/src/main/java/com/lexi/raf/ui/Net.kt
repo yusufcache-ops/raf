@@ -67,31 +67,62 @@ const val IC_NET = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3
 
 /** Kayıtlı ağ konumları (SMB ve FTP). */
 @Composable
-fun NetScreen(nets: List<NetConn>, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (NetConn) -> Unit, onMore: (NetConn) -> Unit) {
+fun NetScreen(
+    nets: List<NetConn>, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (NetConn) -> Unit, onMore: (NetConn) -> Unit,
+    shareOn: Boolean, shareAddr: String?, shareErr: String?, onToggleShare: () -> Unit,
+) {
     Column(Modifier.fillMaxSize()) {
-        TopBar("Ağ konumları", onBack) {
-            Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp, onAdd).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                Text("Ekle", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
-            }
-        }
-        Text("Aynı ağdaki bilgisayar ve sunuculardaki paylaşımlar.", style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp))
-        if (nets.isEmpty()) EmptyState(IC_NET, C.accent, "Henüz ağ konumu yok", "Bilgisayarındaki paylaşılan klasörü (SMB) ya da bir FTP sunucusunu ekle.", "Konum ekle", onAdd)
-        else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(nets, key = { it.id }) { c ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).heightIn(min = 60.dp).tap(18.dp) { onOpen(c) }.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(Modifier.size(44.dp).glass(14.dp), contentAlignment = Alignment.Center) { Glyph(IC_NET, C.accent) }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(c.title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(c.address, style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TopBar("Ağ ve paylaşım", onBack)
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(Modifier.fillMaxWidth().glass(22.dp).padding(horizontal = 16.dp)) {
+                    Switch("Wi-Fi ile paylaş", "Aynı ağdaki bilgisayardan dosyalarına eriş", shareOn, onToggleShare)
+                    if (shareOn) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+                        Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            when {
+                                shareErr != null -> Text(shareErr, style = T.small.copy(color = C.danger))
+                                shareAddr == null -> Text("Başlatılıyor…", style = T.small)
+                                else -> {
+                                    Text("Bilgisayarının tarayıcısına bu adresi yaz", style = T.small)
+                                    Text(shareAddr, style = T.h1s, maxLines = 2)
+                                    Text("Paylaşım, anahtarı kapatana kadar açık kalır.", style = T.small)
+                                }
+                            }
                         }
                     }
-                    Box(Modifier.size(44.dp).tap(22.dp) { onMore(c) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
                 }
             }
+            item { Text("Ağ konumları", style = T.section, modifier = Modifier.padding(start = 4.dp, top = 10.dp)) }
+            item {
+                Column(Modifier.fillMaxWidth().glass(22.dp).padding(horizontal = 16.dp)) {
+                    nets.forEachIndexed { i, c ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 64.dp).tap(0.dp) { onOpen(c) },
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Glyph(FileIc.pc, C.text, size = 20.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(c.title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(c.address, style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Box(Modifier.size(40.dp).tap(20.dp) { onMore(c) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
+                        }
+                    }
+                    if (nets.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(0.dp, onAdd),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Glyph("M12 5v14M5 12h14", C.accent, size = 20.dp)
+                        Text("Konum ekle", style = T.bodyM.copy(color = C.accent, fontWeight = FontWeight.SemiBold))
+                    }
+                }
+            }
+            if (nets.isEmpty()) item { Text("Bilgisayarındaki paylaşılan klasörü (SMB) ya da bir FTP sunucusunu ekleyebilirsin.", style = T.small, modifier = Modifier.padding(horizontal = 4.dp)) }
         }
     }
 }
@@ -262,7 +293,7 @@ fun RemoteScreen(
             RemoteState.Loading -> Text("Bağlanıyor…", style = T.small, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             is RemoteState.Failed -> EmptyState(Ic.warn, C.danger, "Bağlanılamadı", s.message, "Yeniden dene") { retry++ }
             is RemoteState.Ready -> if (s.items.isEmpty()) EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Kopyaladığın dosyaları buraya yükleyebilirsin.")
-            else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(s.items, key = { it.name }) { e ->
                     fun toggle() { selected = if (e.name in selected) selected - e.name else selected + e.name }
                     ItemRow(

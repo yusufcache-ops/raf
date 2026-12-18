@@ -51,7 +51,7 @@ fun BrowserScreen(
     title: String,
     crumbs: List<Crumb>,
     state: DirState,
-    sort: Sort,
+    sort: Sort, sortRev: Boolean = false,
     grid: Boolean,
     onBack: () -> Unit,
     onCrumb: (Crumb) -> Unit,
@@ -107,14 +107,14 @@ fun BrowserScreen(
             }
             Row(Modifier.heightIn(min = 44.dp).tap(22.dp, onSort).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Glyph(Ic.sort, C.soft, size = 20.dp)
-                Text(sort.label, style = T.small.copy(color = C.soft, fontWeight = T.bodyM.fontWeight))
+                Text("${sort.label} ${sort.arrow(sortRev)}", style = T.small.copy(color = C.soft, fontWeight = T.bodyM.fontWeight))
             }
             Box(Modifier.size(44.dp).tap(22.dp, onToggleView), contentAlignment = Alignment.Center) {
                 Glyph(if (grid) Ic.list else Ic.grid, C.soft, size = 20.dp)
             }
         }
 
-        val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp)
+        val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp)
         when (state) {
             DirState.Loading -> Skeleton()
             DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)

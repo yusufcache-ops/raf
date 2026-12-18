@@ -65,7 +65,7 @@ fun HomeScreen(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -153,16 +153,8 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Glyph(IC_NET, C.accent)
-            Text("Ağ konumları", style = T.bodyM, modifier = Modifier.weight(1f))
+            Text("Ağ ve paylaşım", style = T.bodyM, modifier = Modifier.weight(1f))
             if (netCount > 0) Text("$netCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
-            Glyph(Ic.chevron, C.muted, size = 18.dp)
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onShare).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Glyph(Ic.share, C.accent)
-            Text("Wi-Fi ile paylaş", style = T.bodyM, modifier = Modifier.weight(1f))
             Glyph(Ic.chevron, C.muted, size = 18.dp)
         }
         }

@@ -16,6 +16,8 @@ class Prefs(ctx: Context) {
 
     var askDelete by mutableStateOf(sp.getBoolean("askDel", true)); private set
     fun updateAskDelete(v: Boolean) { askDelete = v; sp.edit().putBoolean("askDel", v).apply() }
+    var anim by mutableStateOf(sp.getBoolean("anim", true)); private set
+    fun updateAnim(v: Boolean) { anim = v; sp.edit().putBoolean("anim", v).apply() }
 
     var history by mutableStateOf(sp.getString("hist", "")!!.split('\n').filter { it.isNotBlank() }); private set
     fun addHistory(q: String) {
@@ -75,5 +77,8 @@ class Prefs(ctx: Context) {
 
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
+    /** Sıralama yönü ters mi (aynı ölçüte tekrar dokununca çevrilir). */
+    var sortRev by mutableStateOf(sp.getBoolean("sortRev", false)); private set
+    fun updateSortRev(v: Boolean) { sortRev = v; sp.edit().putBoolean("sortRev", v).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }
 }

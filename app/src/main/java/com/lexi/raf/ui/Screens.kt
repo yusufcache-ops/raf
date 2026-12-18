@@ -2,6 +2,11 @@
 
 package com.lexi.raf.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
@@ -148,7 +153,7 @@ fun SearchScreen(
             },
             style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
         )
-        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (showHist) {
                 items(history) { h ->
                     Row(
@@ -208,7 +213,6 @@ val PanelHeight = 146.dp
 
 /**
  * Gezinme paneli: + düğmesi, arama kutusu ve 4 yazılı sekme.
- * Sekmelerde basılı tutup yana kaydırınca parmağın altındaki sekmeye geçer.
  * [current] null ise (ör. Arama ekranı) hiçbir sekme seçili görünmez.
  */
 @Composable
@@ -217,10 +221,7 @@ fun NavPanel(
     searching: Boolean, query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, onSubmit: () -> Unit,
 ) {
     val items = NavItem.entries
-    val haptic = LocalHapticFeedback.current
-    var hover by remember { mutableStateOf<Int?>(null) }
-    val cur = rememberUpdatedState(current)
-    val shownIdx = hover ?: current?.let { items.indexOf(it) }
+    val shownIdx = current?.let { items.indexOf(it) }
     val pos by animateFloatAsState((shownIdx ?: 0).toFloat(), tween(320, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)), label = "nav")
     val hlAlpha by animateFloatAsState(if (shownIdx != null) 1f else 0f, tween(200), label = "hl")
     val focus = remember { FocusRequester() }
@@ -254,24 +255,7 @@ fun NavPanel(
             }
         }
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(52.dp).pointerInput(Unit) {
-                val cell = size.width.toFloat() / items.size
-                fun at(x: Float) = (x / cell).toInt().coerceIn(0, items.lastIndex)
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { o ->
-                        val i = at(o.x); hover = i
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (items[i] != cur.value) onSelect(items[i])
-                    },
-                    onDrag = { ch, _ ->
-                        ch.consume()
-                        val i = at(ch.position.x)
-                        if (i != hover) { hover = i; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(items[i]) }
-                    },
-                    onDragEnd = { hover = null },
-                    onDragCancel = { hover = null },
-                )
-            },
+            Modifier.fillMaxWidth().height(52.dp),
         ) {
             val w = maxWidth / items.size
             Box(
@@ -325,28 +309,88 @@ fun SelectPanel(count: Int, onClose: () -> Unit, onRename: () -> Unit, onMore: (
     }
 }
 
-/** "Yenilikler" penceresi. */
+/** Güncelleme alt sayfasının halleri (Claude Design · Güncelleme). */
+sealed class UpdSheet {
+    data class Ready(val info: UpdateInfo) : UpdSheet()
+    data class Loading(val info: UpdateInfo, val percent: Int) : UpdSheet()
+    data class Installing(val info: UpdateInfo) : UpdSheet()
+    data object UpToDate : UpdSheet()
+    data object CheckFailed : UpdSheet()
+    data object DownloadFailed : UpdSheet()
+}
+
+/** Alttan açılan sayfa kabı: perde, üst köşeler 30 dp, tutamak. */
 @Composable
-fun UpdateDialog(info: UpdateInfo, onUpdate: () -> Unit, onLater: () -> Unit) {
-    Dialog(onDismissRequest = onLater) {
-        Column(
-            Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = C.glassLine).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+fun BottomSheetShell(visible: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
+        Box(Modifier.fillMaxSize().background(C.scrim).clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        AnimatedVisibility(
+            visible,
+            enter = slideInVertically(tween(360, easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))) { it },
+            exit = slideOutVertically(tween(220)) { it },
         ) {
-            Text("Yeni sürüm: ${info.name}", style = T.h2.copy(fontSize = T.h2.fontSize * 19 / 16))
-            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Yenilikler", style = T.section)
-                Text(info.notes.ifBlank { "Ayrıntı yok." }, style = T.body.copy(fontSize = T.small.fontSize * 14 / 13, color = C.soft, lineHeight = T.body.fontSize * 1.45f))
-                if (info.size > 0) Text("Boyut: ${sizeText(info.size)}", style = T.small)
+            Column(
+                Modifier.fillMaxWidth().background(C.sheet, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                    .clickable(remember { MutableInteractionSource() }, null) {}
+                    .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(C.fillDark, RoundedCornerShape(2.dp)))
+                content()
             }
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f).height(50.dp).glass(16.dp).tap(16.dp, onLater), contentAlignment = Alignment.Center) {
-                    Text("Sonra", style = T.bodyM)
+        }
+    }
+}
+
+@Composable
+fun UpdateSheet(st: UpdSheet?, version: String, onUpdate: () -> Unit, onLater: () -> Unit, onRetry: () -> Unit) {
+    var last by remember { mutableStateOf(st) }
+    if (st != null) last = st
+    val busy = st is UpdSheet.Loading || st is UpdSheet.Installing
+    BottomSheetShell(st != null, onClose = { if (!busy) onLater() }) {
+        val title = T.h1s.copy(fontSize = 24.sp)
+        when (val x = last) {
+            is UpdSheet.Ready, is UpdSheet.Loading, is UpdSheet.Installing -> {
+                val info = when (x) { is UpdSheet.Ready -> x.info; is UpdSheet.Loading -> x.info; is UpdSheet.Installing -> x.info; else -> null }!!
+                Text("Yeni sürüm hazır", style = title)
+                Text(listOfNotNull("Raf ${info.name}", if (info.size > 0) sizeText(info.size) else null).joinToString(" · "), style = T.small.copy(fontSize = 14.sp))
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 260.dp).glass(18.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Neler yeni", style = T.small)
+                    Text(info.notes.ifBlank { "Ayrıntı yok." }, style = T.body.copy(lineHeight = 22.sp))
                 }
-                Box(Modifier.weight(1f).height(50.dp).background(C.ink, RoundedCornerShape(16.dp)).tap(16.dp, onUpdate), contentAlignment = Alignment.Center) {
-                    Text("Güncelle", style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold))
+                when (x) {
+                    is UpdSheet.Loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        Row { Text("İndiriliyor", style = T.small, modifier = Modifier.weight(1f)); Text("%${x.percent}", style = T.small) }
+                        Bar(listOf(x.percent / 100f to C.accent), 6)
+                    }
+                    is UpdSheet.Installing -> AccentButton("Yükle ve yeniden başlat", onUpdate, Modifier.fillMaxWidth(), height = 52.dp)
+                    else -> {
+                        AccentButton("Şimdi güncelle", onUpdate, Modifier.fillMaxWidth(), height = 52.dp)
+                        Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onLater), contentAlignment = Alignment.Center) { Text("Sonra", style = T.bodyM) }
+                    }
                 }
             }
+            UpdSheet.UpToDate -> {
+                Text("Raf güncel", style = title)
+                Text("Sürüm $version yüklü. Daha yeni bir sürüm yok.", style = T.small.copy(fontSize = 14.sp))
+                AccentButton("Tamam", onLater, Modifier.fillMaxWidth(), height = 52.dp)
+            }
+            UpdSheet.CheckFailed, UpdSheet.DownloadFailed -> {
+                Text(if (x == UpdSheet.DownloadFailed) "İndirilemedi" else "Denetlenemedi", style = title)
+                Text(
+                    if (x == UpdSheet.DownloadFailed) "Güncelleme indirilirken bağlantı kesildi. İnternetini kontrol edip tekrar dene."
+                    else "Güncelleme sunucusuna ulaşılamadı. İnternetini kontrol edip tekrar dene.",
+                    style = T.small.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                )
+                AccentButton("Tekrar dene", onRetry, Modifier.fillMaxWidth(), height = 52.dp)
+                Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onLater), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM) }
+            }
+            null -> {}
         }
     }
 }

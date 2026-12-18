@@ -1,5 +1,10 @@
 package com.lexi.raf.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,58 +28,93 @@ import com.lexi.raf.data.extOf
 import com.lexi.raf.sizeText
 import java.io.File
 
-/** Tarama sonucu: yinelenen dosya grupları ve boş klasörler. */
-data class CleanResult(val dupes: List<List<File>>, val empty: List<File>)
+/** Tarama sonucu: yinelenen dosya grupları, büyük dosyalar, eski indirmeler ve boş klasörler. */
+data class CleanResult(val dupes: List<List<File>>, val empty: List<File>, val big: List<File> = emptyList(), val oldDownloads: List<File> = emptyList())
 
-/** Temizlik: yinelenen dosyalar (her gruptan en eskisi dışındakiler seçili gelir) ve boş klasörler. */
+/** Çöp kutusu satırının seçim anahtarı. */
+const val TRASH_KEY = "__cop__"
+
+/**
+ * Yer aç (Claude Design · Yer aç): üstte işaretlenenlerin toplamı ve Sil;
+ * altta yinelenen dosyalar, büyük dosyalar (50 MB ve üstü), eski indirmeler, çöp kutusu ve boş klasörler.
+ */
 @Composable
 fun CleanScreen(
     result: CleanResult?, status: String, selected: Set<String>, rootPath: String,
-    onBack: () -> Unit, onToggle: (File) -> Unit, onOpen: (File) -> Unit,
+    trashCount: Int, trashSize: Long,
+    onBack: () -> Unit, onToggle: (String) -> Unit, onOpen: (File) -> Unit,
     onDeleteSelected: () -> Unit, onDeleteEmpty: () -> Unit,
 ) {
-    fun where(f: File) = f.parent?.removePrefix(rootPath)?.trim('/')?.ifBlank { "Dahili depolama" } ?: ""
+    fun where(f: File) = f.parentFile?.name?.takeIf { f.parent != rootPath } ?: "Dahili depolama"
+    val files = result?.let { r -> (r.dupes.flatMap { it.drop(1) } + r.big + r.oldDownloads).distinctBy { it.path } }.orEmpty()
+    val total = files.filter { it.path in selected }.sumOf { it.length() } + if (TRASH_KEY in selected) trashSize else 0L
+    val any = selected.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
-        TopBar("Temizlik", onBack)
-        Text(status, style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp))
-        if (result != null) LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TopBar("Yer aç", onBack)
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Text("Boş klasörler", style = T.section, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp))
+                Row(
+                    Modifier.fillMaxWidth().glass(26.dp).padding(start = 20.dp, end = 14.dp, top = 18.dp, bottom = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(sizeText(total), style = T.big.copy(fontSize = 30.sp))
+                        Text(if (result == null) status else if (any) "${selected.size} öğe işaretli" else "Silmek istediklerini işaretle", style = T.small)
+                    }
+                    Box(
+                        Modifier.height(48.dp).background(if (any) C.ink else C.fillDark, RoundedCornerShape(24.dp))
+                            .tap(24.dp) { if (any) onDeleteSelected() }.padding(horizontal = 22.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Sil", style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold)) }
+                }
             }
-            if (result.empty.isEmpty()) item { Text("Boş klasör yok.", style = T.small, modifier = Modifier.padding(8.dp)) }
-            else {
-                items(result.empty.take(30), key = { "bos:" + it.path }) { d -> ItemRow(true, "", d.name, where(d)) { onOpen(d) } }
-                if (result.empty.size > 30) item { Text("ve ${result.empty.size - 30} klasör daha", style = T.small, modifier = Modifier.padding(8.dp)) }
-                item {
-                    Box(Modifier.padding(8.dp).height(44.dp).glass(22.dp).tap(22.dp, onDeleteEmpty).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                        Text("${result.empty.size} boş klasörü sil", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = C.danger))
+            if (result == null) return@LazyColumn
+            fun section(title: String) = item(key = "b:$title") {
+                Text(title, style = T.section, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
+            }
+            fun rows(list: List<File>, tag: String, meta: (File) -> String) = items(list, key = { "$tag:" + it.path }) { f ->
+                ItemRow(false, extOf(f.name), f.name, meta(f), selecting = true, selected = f.path in selected, onLong = { onOpen(f) }) { onToggle(f.path) }
+            }
+            val dupes = result.dupes.flatMap { it.drop(1) }
+            if (dupes.isNotEmpty()) { section("Yinelenen dosyalar"); rows(dupes, "d") { "${sizeText(it.length())} · ${where(it)}" } }
+            if (result.big.isNotEmpty()) { section("Büyük dosyalar"); rows(result.big, "b") { "${sizeText(it.length())} · ${where(it)}" } }
+            if (result.oldDownloads.isNotEmpty()) { section("Eski indirmeler"); rows(result.oldDownloads, "o") { "${sizeText(it.length())} · ${dateText(it.lastModified())}" } }
+            if (trashCount > 0) {
+                section("Çöp kutusu")
+                item(key = "cop") {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).background(if (TRASH_KEY in selected) C.accentSoft else C.bg, RoundedCornerShape(18.dp))
+                            .tap(18.dp) { onToggle(TRASH_KEY) }.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(Modifier.size(44.dp).background(C.fill, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Glyph(Ic.trash, C.soft) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Çöp kutusunu boşalt", style = T.bodyM)
+                            Text("${sizeText(trashSize)} · $trashCount öğe", style = T.small)
+                        }
+                        CheckDot(TRASH_KEY in selected)
                     }
                 }
             }
-            item {
-                Text("Yinelenen dosyalar", style = T.section, modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp))
+            if (result.empty.isNotEmpty()) {
+                section("Boş klasörler")
+                item(key = "bos") {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(18.dp, onDeleteEmpty).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ItemBadge(true, "")
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("${result.empty.size} boş klasörü sil", style = T.bodyM)
+                            Text("İçinde hiç dosya olmayan klasörler", style = T.small)
+                        }
+                        Glyph(Ic.chevron, C.muted, size = 18.dp)
+                    }
+                }
             }
-            if (result.dupes.isEmpty()) item { Text("Yinelenen dosya yok.", style = T.small, modifier = Modifier.padding(8.dp)) }
-            result.dupes.forEachIndexed { gi, g ->
-                item(key = "grup:$gi") {
-                    Text(
-                        "${g.size} kopya · ${sizeText(g[0].length())} · ${sizeText(g[0].length() * (g.size - 1))} kazanılabilir",
-                        style = T.small.copy(color = C.soft, fontWeight = T.bodyM.fontWeight),
-                        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp),
-                    )
-                }
-                items(g, key = { "dup:$gi:" + it.path }) { f ->
-                    ItemRow(
-                        false, extOf(f.name), f.name,
-                        (if (f == g[0]) "Asıl · " else "") + where(f) + " · " + dateText(f.lastModified()),
-                        selecting = true, selected = f.path in selected, onLong = { onToggle(f) },
-                    ) { onToggle(f) }
-                }
+            if (dupes.isEmpty() && result.big.isEmpty() && result.oldDownloads.isEmpty() && trashCount == 0 && result.empty.isEmpty()) item {
+                EmptyState(Ic.check, C.accent, "Temizlenecek bir şey yok", "Yinelenen, büyük ya da eski dosya bulunamadı.")
             }
         }
-    }
-    if (selected.isNotEmpty()) {
-        val size = result?.dupes?.flatten()?.filter { it.path in selected }?.sumOf { it.length() } ?: 0L
-        ActionBar(listOf(BarAction("${selected.size} kopyayı sil · ${sizeText(size)}", Ic.trash, danger = true, onClick = onDeleteSelected)))
     }
 }

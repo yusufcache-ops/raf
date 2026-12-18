@@ -1,5 +1,7 @@
 package com.lexi.raf.ui
 
+import com.lexi.raf.data.extOf
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -98,9 +101,9 @@ fun TextEditor(file: File, onBack: () -> Unit, onShare: () -> Unit, onSaved: () 
                 }
                 if (loaded?.editable == true) {
                     Box(
-                        Modifier.height(44.dp).background(if (dirty) C.accent else C.glass, RoundedCornerShape(22.dp)).tap(22.dp) { if (dirty) save() }.padding(horizontal = 18.dp),
+                        Modifier.height(44.dp).background(if (dirty) C.ink else C.fill, RoundedCornerShape(22.dp)).tap(22.dp) { if (dirty) save() }.padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (saving) "Kaydediliyor…" else "Kaydet", style = T.bodyM.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (dirty) C.onAccent else C.muted)) }
+                    ) { Text(if (saving) "Kaydediliyor…" else "Kaydet", style = T.bodyM.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (dirty) C.onInk else C.muted)) }
                 } else RoundButton(Ic.share, onShare)
             }
             val l = loaded
@@ -113,13 +116,18 @@ fun TextEditor(file: File, onBack: () -> Unit, onShare: () -> Unit, onSaved: () 
                         "Dosya düzenlemek için çok büyük (1 MB üstü). İlk kısmı gösteriliyor.",
                         style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                     )
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp).verticalScroll(rememberScrollState())) {
+                    val code = FileIc.isCode(extOf(file.name))
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
+                            .glass(24.dp).verticalScroll(rememberScrollState()),
+                    ) {
                         BasicTextField(
                             text, { if (l.editable) text = it },
                             readOnly = !l.editable,
-                            textStyle = T.body.copy(fontSize = 14.sp, lineHeight = 21.sp, color = C.soft),
+                            textStyle = if (code) T.body.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.5.sp, color = C.text)
+                                else T.body.copy(fontSize = 15.sp, lineHeight = 24.sp, color = C.text),
                             cursorBrush = SolidColor(C.accent),
-                            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 40.dp),
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
                         )
                     }
                 }

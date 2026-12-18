@@ -48,7 +48,7 @@ fun AppsScreen(apps: List<AppInfo>?, onBack: () -> Unit, onApp: (AppInfo) -> Uni
             style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
         )
         if (apps != null && apps.isEmpty()) EmptyState(Ic.grid, C.accent, "Uygulama bulunamadı", "Yüklediğin uygulamalar burada görünür.")
-        else if (apps != null) LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        else if (apps != null) LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(apps, key = { it.pkg }) { a ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(18.dp) { onApp(a) }.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),

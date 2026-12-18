@@ -14,7 +14,11 @@ import java.util.Locale
 val TR: Locale = Locale.forLanguageTag("tr-TR")
 
 enum class Sort(val label: String, val sub: String) {
-    NAME("Ad", "A → Z"), DATE("Tarih", "Yeniden eskiye"), SIZE("Boyut", "Büyükten küçüğe")
+    NAME("Ad", "A → Z"), DATE("Tarih", "Yeniden eskiye"), SIZE("Boyut", "Büyükten küçüğe");
+
+    /** Yön oku: ↑ artan (A→Z, eskiden yeniye, küçükten büyüğe), ↓ azalan. */
+    fun arrow(rev: Boolean): String = if ((this == NAME) != rev) "↑" else "↓"
+    fun subFor(rev: Boolean): String = if (!rev) sub else when (this) { NAME -> "Z → A"; DATE -> "Eskiden yeniye"; SIZE -> "Küçükten büyüğe" }
 }
 
 /** Klasör listesindeki bir öğe. */
@@ -71,7 +75,7 @@ fun Entry.meta(): String = if (isDir) "$childCount öğe" else "${sizeText(size)
 fun Entry.gridMeta(): String = if (isDir) "$childCount öğe" else sizeText(size)
 
 /** Klasör içeriği: klasörler önce, sonra seçilen sıralama. Okunamazsa null. */
-fun listDir(dir: File, showHidden: Boolean, sort: Sort): List<Entry>? {
+fun listDir(dir: File, showHidden: Boolean, sort: Sort, rev: Boolean = false): List<Entry>? {
     val files = dir.listFiles() ?: return null
     val coll = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }
     val entries = files.asSequence()
@@ -81,17 +85,17 @@ fun listDir(dir: File, showHidden: Boolean, sort: Sort): List<Entry>? {
             val kids = if (dir) f.list()?.count { showHidden || !it.startsWith(".") } ?: 0 else 0
             Entry(f, f.name, dir, if (dir) 0L else f.length(), f.lastModified(), kids)
         }.toList()
-    return sortEntries(entries, sort, coll)
+    return sortEntries(entries, sort, coll, rev)
 }
 
-fun sortEntries(entries: List<Entry>, sort: Sort, coll: Collator = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }): List<Entry> {
+fun sortEntries(entries: List<Entry>, sort: Sort, coll: Collator = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }, rev: Boolean = false): List<Entry> {
     val byName = Comparator<Entry> { a, b -> coll.compare(a.name, b.name) }
     val inner = when (sort) {
         Sort.NAME -> byName
         Sort.DATE -> compareByDescending<Entry> { it.modified }.then(byName)
         Sort.SIZE -> compareByDescending<Entry> { if (it.isDir) it.childCount.toLong() else it.size }.then(byName)
     }
-    return entries.sortedWith(compareBy<Entry> { !it.isDir }.then(inner))
+    return entries.sortedWith(compareBy<Entry> { !it.isDir }.then(if (rev) inner.reversed() else inner))
 }
 
 /** Depolama birimi (dahili, SD kart, USB). */

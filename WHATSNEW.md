@@ -1,5 +1,9 @@
-- Yeni sade tema: açık krem zemin, serif başlıklar, kiremit vurgu
-- Yeni alt panel: + (yeni öğe), "Dosyalarda ara" kutusu ve 4 sekme; sekmelerde basılı tutup kaydırma çalışıyor
-- Seçim modunda panel işlem satırına dönüşüyor: Kopyala, Taşı, Paylaş, Sıkıştır, Sil, yeniden adlandır, Tümü
-- Her dosya türünün kendi simgesi ve rengi var; özel klasörlerin (İndirilenler, Görseller…) kendi simgesi
-- Yeni uygulama ikonu ve açılış ekranı
+- İçerik artık tasarımdaki gibi alt panelin arkasından akıyor
+- Yer aç: yinelenen dosyalar, büyük dosyalar (50 MB+), eski indirmeler ve çöp kutusu; işaretle, toplamı gör, tek seferde sil
+- Ağ ve paylaşım: Wi-Fi paylaşımı artık bir anahtar; açık kaldığı sürece çalışır. Ağ konumları aynı sayfada
+- Görsel önizleme: altta önceki/sonraki, sayaç ve %100–%300 yakınlaştırma; üstte "Birlikte aç"
+- Güncelleme artık alttan açılan sayfada: indirme yüzdesi, "Raf güncel" ve "İndirilemedi / Tekrar dene"
+- Ana ekran kısayolu dosyalar için de var; kısayol ikonunda öğenin kendi simgesi ve Raf rozeti
+- Sıralama yönü: seçili ölçüte tekrar dokununca ters çevrilir (Ad ↑ / Ad ↓)
+- Kod, HTML, CSS, JSON, veritabanı ve yazı tipi dosyalarının kendi simgeleri; kod dosyaları eş aralıklı yazıyla açılır
+- Özel klasörlerin kendi renkleri; Ayarlar'a "Animasyonlar" anahtarı ve sekme geçiş animasyonu

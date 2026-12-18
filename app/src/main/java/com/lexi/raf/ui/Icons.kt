@@ -80,19 +80,33 @@ object FileIc {
     const val fDoc = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 12h6M9 15h4"
     const val fZip = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 9v1.5M12 12v1.5M11 15h2v2h-2z"
     const val sd = "M7 3h8l3 3v15H7zM10 3v4M13 3v4"
+    const val code = "M7 3h7l5 5v13H7zM14 3v5h5M11.2 12.5c-1 0-1 .8-1 1.3s0 1.2-1 1.2c1 0 1 .7 1 1.2s0 1.3 1 1.3M12.8 12.5c1 0 1 .8 1 1.3s0 1.2 1 1.2c-1 0-1 .7-1 1.2s0 1.3-1 1.3"
+    const val html = "M7 3h7l5 5v13H7zM14 3v5h5M10.5 13l-2 2 2 2M13.5 13l2 2-2 2"
+    const val css = "M7 3h7l5 5v13H7zM14 3v5h5M11.1 12.5l-.6 5M13.7 12.5l-.6 5M9.8 14.2h5M9.4 16h5"
+    const val data = "M7 3h7l5 5v13H7zM14 3v5h5M10 13h.01M10 16h.01M12.5 13h3.5M12.5 16h3.5"
+    const val db = "M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3v12c0 1.7-3.1 3-7 3s-7-1.3-7-3zM5 6c0 1.7 3.1 3 7 3s7-1.3 7-3M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"
+    const val font = "M7 3h7l5 5v13H7zM14 3v5h5M10 18l2-6 2 6M10.7 16h2.6"
+    const val pc = "M4 5h16v11H4zM9 20h6M12 16v4"
     const val usb = "M9 3h6v5H9zM7 8h10v8a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM11 5.5h.01M13 5.5h.01"
 
     val pdfC = Color(0xFFA12B2B); val xlsC = Color(0xFF3F6B4A); val pptC = Color(0xFF7F5714)
     val imgC = Color(0xFF3D5F8A); val vidC = Color(0xFF6B4A8A); val audC = Color(0xFF2F6F6F); val othC = Color(0xFF4A463F)
+    val codeC = Color(0xFF8A3D62); val sdC = Color(0xFF3D4F7A); val usbC = Color(0xFF8A3D62)
 
     /** Uzantıya göre (büyük/küçük fark etmez) simge ve renk. */
     fun of(ext: String): Pair<String, Color> = when (ext.lowercase().replace('ı', 'i').replace("i̇", "i")) {
-        "txt", "md", "log", "json", "xml", "csv2", "ini", "kt", "java", "py", "js", "html", "css" -> txt to othC
+        "txt", "md", "log", "ini", "cfg", "conf", "srt" -> txt to othC
+        "js", "ts", "jsx", "tsx", "py", "kt", "kts", "java", "c", "cpp", "h", "hpp", "sh", "php", "go", "rs", "swift", "dart", "rb", "lua", "gradle" -> code to codeC
+        "html", "htm", "xml", "svg" -> html to codeC
+        "css", "scss", "sass", "less" -> css to codeC
+        "json", "yaml", "yml", "toml" -> data to codeC
+        "db", "sql", "sqlite", "sqlite3" -> db to othC
+        "ttf", "otf", "woff", "woff2" -> font to othC
         "doc", "docx", "odt", "rtf" -> doc to othC
         "pdf" -> pdf to pdfC
         "xls", "xlsx", "csv", "ods" -> xls to xlsC
         "ppt", "pptx", "odp" -> ppt to pptC
-        "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg" -> img to imgC
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp" -> img to imgC
         "mp4", "mkv", "webm", "mov", "avi", "3gp" -> vid to vidC
         "mp3", "wav", "ogg", "m4a", "flac", "aac", "opus" -> aud to audC
         "zip", "rar", "7z", "tar", "gz", "xz", "bz2" -> zip to othC
@@ -100,14 +114,17 @@ object FileIc {
         else -> file to othC
     }
 
-    /** Özel klasörler (Android'in standart klasör adları ve Türkçe karşılıkları). */
-    fun folder(name: String): String = when (name.lowercase()) {
-        "download", "downloads", "indirilenler", "i̇ndirilenler" -> fDown
-        "pictures", "dcim", "camera", "screenshots", "görseller" -> fImg
-        "movies", "videolar", "videos" -> fVid
-        "music", "müzik", "podcasts", "ringtones", "notifications", "alarms", "recordings" -> fAud
-        "documents", "belgeler" -> fDoc
-        "arşivler", "archives" -> fZip
-        else -> Ic.folder
+    /** Özel klasörler kendi simgesini ve rengini alır (Android'in standart adları ve Türkçe karşılıkları). */
+    fun folder(name: String): Pair<String, Color> = when (name.lowercase()) {
+        "download", "downloads", "indirilenler", "i̇ndirilenler" -> fDown to Color(0xFF3F6B4A)
+        "pictures", "dcim", "camera", "screenshots", "görseller" -> fImg to imgC
+        "movies", "videolar", "videos" -> fVid to vidC
+        "music", "müzik", "podcasts", "ringtones", "notifications", "alarms", "recordings" -> fAud to audC
+        "documents", "belgeler" -> fDoc to Color(0xFF7F5714)
+        "arşivler", "archives" -> fZip to othC
+        else -> Ic.folder to Color(0xFFA8492B)
     }
+
+    /** Kod ailesi metin önizlemesinde eş aralıklı yazıyla açılır. */
+    fun isCode(ext: String): Boolean = of(ext).first.let { it == code || it == html || it == css || it == data }
 }

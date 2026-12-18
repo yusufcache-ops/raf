@@ -31,10 +31,10 @@ import com.lexi.raf.update.UpdateState
 import com.lexi.raf.update.Updater
 
 @Composable
-fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onTrash: () -> Unit, onTags: () -> Unit, onSamples: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onTrash: () -> Unit, onTags: () -> Unit, onSamples: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Ayarlar", style = T.h1)
@@ -43,13 +43,15 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
         Group {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Varsayılan görünüm", style = T.bodyM, modifier = Modifier.weight(1f))
-                Row(Modifier.background(C.glass, RoundedCornerShape(16.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.background(C.fill, RoundedCornerShape(16.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Segment("Liste", !prefs.grid) { prefs.updateGrid(false) }
                     Segment("Izgara", prefs.grid) { prefs.updateGrid(true) }
                 }
             }
             Divider()
-            NavRow("Sıralama", prefs.sort.label, onSort)
+            NavRow("Sıralama", "${prefs.sort.label} ${prefs.sort.arrow(prefs.sortRev)}", onSort)
+            Divider()
+            Switch("Animasyonlar", "Geçişler ve dokunma efektleri", prefs.anim) { prefs.updateAnim(!prefs.anim) }
         }
 
         SectionTitle("Dosyalar")
@@ -86,7 +88,7 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
                 when (update) {
                     is UpdateState.Available -> AccentButton("Güncelle", onInstall, height = 44.dp)
                     is UpdateState.Downloading, is UpdateState.Installing -> {}
-                    else -> Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp) { Updater.check(force = true) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    else -> Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp, onCheck).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                         Text("Denetle", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                     }
                 }
@@ -127,7 +129,7 @@ private fun NavRow(label: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Switch(label: String, sub: String, on: Boolean, onClick: () -> Unit) {
+fun Switch(label: String, sub: String, on: Boolean, onClick: () -> Unit) {
     val knob by animateDpAsState(if (on) 20.dp else 0.dp, label = "knob")
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).tap(0.dp, onClick), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

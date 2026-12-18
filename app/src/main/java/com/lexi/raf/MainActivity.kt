@@ -128,6 +128,22 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.platform.LocalView
+import com.lexi.raf.data.WebShare
+import com.lexi.raf.ui.TRASH_KEY
+import com.lexi.raf.data.extOf
+import androidx.compose.ui.graphics.toArgb
+import com.lexi.raf.ui.FileIc
 import com.lexi.raf.ui.SelectPanel
 import com.lexi.raf.ui.PanelHeight
 import com.lexi.raf.ui.NavItem
@@ -139,7 +155,8 @@ import com.lexi.raf.ui.SettingsScreen
 import com.lexi.raf.ui.SheetOption
 import com.lexi.raf.ui.Tab
 import com.lexi.raf.ui.Toast
-import com.lexi.raf.ui.UpdateDialog
+import com.lexi.raf.ui.UpdateSheet
+import com.lexi.raf.ui.UpdSheet
 import com.lexi.raf.update.UpdateState
 import com.lexi.raf.update.Updater
 import kotlinx.coroutines.Dispatchers
@@ -244,6 +261,8 @@ private fun App(
     var sortSheet by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf(Updater.state) }
     var dismissedCode by rememberSaveable { mutableIntStateOf(0) }
+    var updFailed by remember { mutableStateOf(false) }
+    var updAsked by remember { mutableStateOf(false) }   // Ayarlar'dan elle denetlendi
     var refresh by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var clip by remember { mutableStateOf<Clip?>(null) }
@@ -282,6 +301,7 @@ private fun App(
     var cleanStatus by remember { mutableStateOf("") }
     var cleanSel by remember { mutableStateOf<Set<String>>(emptySet()) }
     var cleanRescan by remember { mutableIntStateOf(0) }
+    var cleanTrashSize by remember { mutableStateOf(0L) }
     var tagsSheet by remember { mutableStateOf(false) }
     var extraFacts by remember { mutableStateOf<List<Fact>>(emptyList()) }
     var sha by remember { mutableStateOf<Pair<String, String>?>(null) } // yol -> özet
@@ -291,7 +311,10 @@ private fun App(
     var viewer by remember { mutableStateOf<File?>(null) }
 
     DisposableEffect(Unit) {
-        val l: (UpdateState) -> Unit = { update = it }
+        val l: (UpdateState) -> Unit = { n ->
+            if (update is UpdateState.Downloading && n is UpdateState.Available) updFailed = true
+            update = n
+        }
         Updater.listeners += l
         onDispose { Updater.listeners -= l }
     }
@@ -331,20 +354,48 @@ private fun App(
     LaunchedEffect(toast) { if (toast != null) { delay(if (toast?.undo != null) 5000 else 2500); toast = null } }
 
     val internalRoot = vols.firstOrNull()?.root ?: Environment.getExternalStorageDirectory()
+    // Wi-Fi ile paylaşım: anahtar açıkken sunucu çalışır, ekran açık tutulur
+    var shareOn by remember { mutableStateOf(false) }
+    var shareAddr by remember { mutableStateOf<String?>(null) }
+    var shareErr by remember { mutableStateOf<String?>(null) }
+    val shareView = LocalView.current
+    LaunchedEffect(shareOn) {
+        shareAddr = null; shareErr = null
+        if (!shareOn) return@LaunchedEffect
+        var server: WebShare? = null
+        try {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ip = WebShare.localIp() ?: return@runCatching null
+                    val sv = runCatching { WebShare(internalRoot, WebShare.newToken(), 8080) }.getOrElse { WebShare(internalRoot, WebShare.newToken(), 0) }
+                    server = sv
+                    "http://$ip:${sv.port}/${sv.token}"
+                }
+            }
+            r.onSuccess { if (it == null) shareErr = "Wi-Fi'a bağlı değilsin. Telefonu bilgisayarla aynı ağa bağla ya da hotspot aç." else shareAddr = it }
+                .onFailure { shareErr = "Paylaşım başlatılamadı: ${it.message ?: "bilinmeyen hata"}" }
+            shareView.keepScreenOn = true
+            var seen = 0
+            while (true) { delay(1000); val n = server?.uploads ?: 0; if (n != seen) { seen = n; refresh++ } }
+        } finally {
+            shareView.keepScreenOn = false
+            val sv = server; if (sv != null) kotlin.concurrent.thread { sv.close() }
+        }
+    }
     val dir = dirPath?.let(::File) ?: internalRoot
     fun volRootOf(f: File) = vols.firstOrNull { f.path == it.root.path || f.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
     val volRoot = volRootOf(dir)
 
-    LaunchedEffect(dir.path, category, favOpen, tagOpen, if (tagOpen != null) prefs.tags else null, prefs.favorites, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
+    LaunchedEffect(dir.path, category, favOpen, tagOpen, if (tagOpen != null) prefs.tags else null, prefs.favorites, prefs.showHidden, prefs.sort, prefs.sortRev, resumeTick, refresh, tab) {
         if (tab != Tab.FILES) return@LaunchedEffect
         if (dirState !is DirState.Ready) dirState = DirState.Loading
         val cat = category
         val items = withContext(Dispatchers.IO) {
             when {
-                tagOpen != null -> sortEntries(prefs.pathsWith(tagOpen!!).map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort)
-                favOpen -> sortEntries(prefs.favorites.map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort)
-                cat != null -> sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort)
-                else -> listDir(dir, prefs.showHidden, prefs.sort)
+                tagOpen != null -> sortEntries(prefs.pathsWith(tagOpen!!).map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
+                favOpen -> sortEntries(prefs.favorites.map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
+                cat != null -> sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort, rev = prefs.sortRev)
+                else -> listDir(dir, prefs.showHidden, prefs.sort, prefs.sortRev)
             }
         }
         dirState = if (items == null) DirState.Denied else DirState.Ready(items)
@@ -370,8 +421,14 @@ private fun App(
         cleanStatus = "Yinelenen dosyalar aranıyor…"
         val files = withContext(Dispatchers.IO) { queryFiles(ctx, null, null, "_size DESC", false, 200_000) { _, _, isDir, _ -> !isDir }.map { it.file } }
         val dupes = withContext(Dispatchers.IO) { Clean.duplicates(files) { p -> cleanStatus = "Yinelenen dosyalar aranıyor… %${(p * 100).toInt()}" } }
-        cleanResult = CleanResult(dupes, empty)
-        cleanSel = dupes.flatMap { it.drop(1) }.map { it.path }.toSet()
+        // Büyük dosyalar: 50 MB ve üstü (en büyük 30); eski indirmeler: 90 günden eski, İndirilenler'de
+        val bigFiles = files.filter { it.length() >= 50L * 1024 * 1024 }.take(30)
+        val dl = File(root, "Download")
+        val cutoff = System.currentTimeMillis() - 90L * 24 * 3600 * 1000
+        val old = withContext(Dispatchers.IO) { dl.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.sortedByDescending { it.length() }.orEmpty() }
+        cleanTrashSize = withContext(Dispatchers.IO) { trashSizeOf(trashItems) }
+        cleanResult = CleanResult(dupes, empty, bigFiles, old)
+        cleanSel = emptySet()
         val save = dupes.sumOf { it[0].length() * (it.size - 1) }
         cleanStatus = if (dupes.isEmpty() && empty.isEmpty()) "Temizlenecek bir şey bulunamadı" else "${dupes.size} grup yinelenen dosya (${sizeText(save)}) · ${empty.size} boş klasör"
     }
@@ -385,12 +442,15 @@ private fun App(
             extraFacts = listOf(Fact("Toplam boyut", "${sizeText(st.size)} · ${st.files} dosya, ${st.folders} klasör"))
         } else extraFacts = withContext(Dispatchers.IO) { Props.mediaFacts(e.file) }.map { Fact(it.first, it.second) }
     }
-    // Ana ekran kısayolu: klasörü aç
+    // Ana ekran kısayolu: klasörü aç; dosyaysa klasörüne gidip dosyayı aç
+    var pendingFile by remember { mutableStateOf<File?>(null) }
     LaunchedEffect(incoming) {
         val od = incoming as? Incoming.OpenDir ?: return@LaunchedEffect
         val f = File(od.path)
-        if (f.isDirectory) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = null; dirPath = f.path; tab = Tab.FILES }
-        else say("Klasör bulunamadı: ${f.name}")
+        val d = if (f.isFile) f.parentFile else f
+        if (d != null && d.isDirectory) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = null; dirPath = d.path; tab = Tab.FILES }
+        if (f.isFile) pendingFile = f
+        if (!f.exists()) say("Bulunamadı: ${f.name}")
         onIncomingHandled()
     }
     /** Önizlenebilen dosyayı uygulama içinde, diğerlerini uygun uygulamayla açar. */
@@ -407,7 +467,7 @@ private fun App(
                 viewer = f; gallery = listOf(f)
                 scope.launch {
                     gallery = withContext(Dispatchers.IO) {
-                        val all = listDir(f.parentFile ?: f, prefs.showHidden, prefs.sort).orEmpty()
+                        val all = listDir(f.parentFile ?: f, prefs.showHidden, prefs.sort, prefs.sortRev).orEmpty()
                             .filter { !it.isDir && previewKind(it.name) == PreviewKind.IMAGE }.map { it.file }
                         if (all.any { it.path == f.path }) all else listOf(f)
                     }
@@ -417,6 +477,7 @@ private fun App(
             else -> openFile(ctx, f)?.let { say(it) }
         }
     }
+    LaunchedEffect(pendingFile) { pendingFile?.let { pendingFile = null; openAny(it) } }
 
     /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
     fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
@@ -532,14 +593,26 @@ private fun App(
     val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.HOME && netOpen && netConn != null) &&
         !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
         !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
-    val area = if (navShown) Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = PanelHeight) else Modifier.fillMaxSize()
+    val area = Modifier.fillMaxSize()
     Box(area) {
     CompositionLocalProvider(LocalHaze provides null) {
-    Crossfade(tab, label = "sekme") { t ->
+    // Sekme değişimi: 10 dp aşağıdan, ölçek 0,985, solarak (320 ms); Animasyonlar kapalıysa anında
+    val ease = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+    AnimatedContent(
+        tab, label = "sekme",
+        transitionSpec = {
+            if (!prefs.anim) EnterTransition.None togetherWith ExitTransition.None
+            else (fadeIn(tween(320, easing = ease)) + slideInVertically(tween(320, easing = ease)) { (it * 0.012f).toInt().coerceAtLeast(24) } +
+                scaleIn(tween(320, easing = ease), initialScale = 0.985f)) togetherWith fadeOut(tween(120))
+        },
+    ) { t ->
         when (t) {
             Tab.HOME -> if (netOpen) {
                 val nc = netConn
-                if (nc == null) NetScreen(prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it })
+                if (nc == null) NetScreen(
+                    prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it },
+                    shareOn = shareOn, shareAddr = shareAddr, shareErr = shareErr, onToggleShare = { shareOn = !shareOn },
+                )
                 else RemoteScreen(
                     conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
                     onBack = { netConn = null },
@@ -578,10 +651,11 @@ private fun App(
             else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (cleanOpen) CleanScreen(
                 cleanResult, cleanStatus, cleanSel, internalRoot.path,
+                trashCount = trashItems?.size ?: 0, trashSize = cleanTrashSize,
                 onBack = { cleanOpen = false; cleanSel = emptySet() },
-                onToggle = { f -> cleanSel = if (f.path in cleanSel) cleanSel - f.path else cleanSel + f.path },
+                onToggle = { k -> cleanSel = if (k in cleanSel) cleanSel - k else cleanSel + k },
                 onOpen = { f -> if (f.isDirectory) openDir(f) else openAny(f) },
-                onDeleteSelected = { val fs = cleanSel.map(::File); cleanSel = emptySet(); askDelete(fs) },
+                onDeleteSelected = { dialog = Dlg.CleanDelete(cleanSel.filter { it != TRASH_KEY }.map(::File), TRASH_KEY in cleanSel) },
                 onDeleteEmpty = { cleanResult?.empty?.takeIf { it.isNotEmpty() }?.let { dialog = Dlg.DeleteEmpty(it) } },
             )
             else if (storageOpen) StorageScreen(
@@ -624,7 +698,7 @@ private fun App(
                 crumbs = if (category != null || favOpen || tagOpen != null) emptyList() else crumbs(dir, vols),
                 emptyText = if (tagOpen != null) "Bu etikette öğe yok" to "Bir öğenin ⋮ panelinden etiket ekleyebilirsin." else if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
                 state = dirState,
-                sort = prefs.sort,
+                sort = prefs.sort, sortRev = prefs.sortRev,
                 grid = prefs.grid,
                 onBack = ::goBack,
                 onCrumb = { openDir(it.dir) },
@@ -656,7 +730,7 @@ private fun App(
                 inside = inside, onInside = { inside = it }, status = contentStatus,
             )
             Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true }, onSamples = {
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true }, onSamples = {
                     runJob("Deneme dosyaları oluşturuluyor") { prog ->
                         fun raw(id: Int) = runCatching { ctx.resources.openRawResource(id).use { it.readBytes() } }.getOrNull()
                         val d = Samples.create(internalRoot, raw(R.raw.ornek_rar5), raw(R.raw.ornek_sifreli5))
@@ -747,7 +821,11 @@ private fun App(
     Toast(toast) { toast?.undo?.invoke() }
 
     OptionSheet(sortSheet, "Sırala", Sort.entries.map { s ->
-        SheetOption(s.label, s.sub, prefs.sort == s) { prefs.updateSort(s); sortSheet = false }
+        SheetOption("${s.label} ${s.arrow(prefs.sort == s && prefs.sortRev)}", s.subFor(prefs.sort == s && prefs.sortRev), prefs.sort == s) {
+            // Seçili ölçüte tekrar dokununca yön çevrilir
+            if (prefs.sort == s) prefs.updateSortRev(!prefs.sortRev) else { prefs.updateSort(s); prefs.updateSortRev(false) }
+            sortSheet = false
+        }
     }) { sortSheet = false }
 
     val picked = if (moreSheet) selectedFiles() else emptyList()
@@ -949,6 +1027,21 @@ private fun App(
             title = "${g.conn.title} kaldırılsın mı?", body = "Kayıtlı bağlantı ve şifresi silinir. Sunucudaki dosyalara dokunulmaz.",
             confirm = "Kaldır", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; prefs.removeNet(g.conn.id) }
+        is Dlg.CleanDelete -> AppDialog(
+            title = "Kalıcı olarak silinsin mi?",
+            body = (if (g.files.isNotEmpty()) "${g.files.size} dosya (${sizeText(g.files.sumOf { it.length() })})" else "") +
+                (if (g.trash) (if (g.files.isNotEmpty()) " ve çöp kutusu" else "Çöp kutusu") else "") + " silinir. Bu işlem geri alınamaz.",
+            confirm = "Sil", danger = true, onDismiss = { dialog = null },
+        ) {
+            dialog = null; val all = if (g.trash) trashItems.orEmpty() else emptyList()
+            runJob("Siliniyor") { prog ->
+                var freed = 0L
+                g.files.forEachIndexed { i, f -> val n = f.length(); if (f.delete()) freed += n; prog((i + 1f) / (g.files.size + 1)) }
+                if (all.isNotEmpty()) { freed += cleanTrashSize; Trash.purge(all) }
+                cleanSel = emptySet(); cleanRescan++
+                say("${sizeText(freed)} yer açıldı")
+            }
+        }
         Dlg.EmptyTrash -> AppDialog(
             title = "Çöp kutusu boşaltılsın mı?", body = "${trashItems?.size ?: 0} öğe kalıcı olarak silinir. Bu işlem geri alınamaz.",
             confirm = "Boşalt", danger = true, onDismiss = { dialog = null },
@@ -1009,9 +1102,21 @@ private fun App(
     }
 
     val u = update
-    if (u is UpdateState.Available && u.info.code != dismissedCode) {
-        UpdateDialog(u.info, onUpdate = { dismissedCode = u.info.code; Updater.install(ctx) }, onLater = { dismissedCode = u.info.code })
+    val sheet = when {
+        updFailed -> UpdSheet.DownloadFailed
+        u is UpdateState.Available && u.info.code != dismissedCode -> UpdSheet.Ready(u.info)
+        u is UpdateState.Downloading && u.info.code == dismissedCode -> UpdSheet.Loading(u.info, u.percent)
+        u is UpdateState.Installing && u.info.code == dismissedCode -> UpdSheet.Installing(u.info)
+        updAsked && u == UpdateState.UpToDate -> UpdSheet.UpToDate
+        updAsked && u == UpdateState.Failed -> UpdSheet.CheckFailed
+        else -> null
     }
+    UpdateSheet(
+        sheet, BuildConfig.VERSION_NAME,
+        onUpdate = { (u as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) },
+        onLater = { (u as? UpdateState.Available)?.let { dismissedCode = it.info.code }; updFailed = false; updAsked = false },
+        onRetry = { if (updFailed) { updFailed = false; Updater.install(ctx) } else Updater.check(force = true) },
+    )
 }
 
 private fun copyText(ctx: Context, text: String) {
@@ -1019,17 +1124,49 @@ private fun copyText(ctx: Context, text: String) {
 }
 
 /** Klasörü ana ekrana kısayol olarak ekler; sonucu anlatan mesajı döndürür. */
-private fun pinShortcut(ctx: Context, dir: File): String {
+private fun pinShortcut(ctx: Context, target: File): String {
     val sm = ctx.getSystemService(ShortcutManager::class.java)
     if (sm == null || !sm.isRequestPinShortcutSupported) return "Ana ekranın kısayol eklemeyi desteklemiyor"
-    val intent = Intent(ctx, MainActivity::class.java).setAction(Incoming.ACTION_OPEN_DIR).putExtra(Incoming.EXTRA_DIR, dir.path)
+    val intent = Intent(ctx, MainActivity::class.java).setAction(Incoming.ACTION_OPEN_DIR).putExtra(Incoming.EXTRA_DIR, target.path)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    val info = ShortcutInfo.Builder(ctx, "klasor:" + dir.path.hashCode())
-        .setShortLabel(dir.name.ifBlank { "Depolama" }.take(24)).setLongLabel(dir.name.ifBlank { "Depolama" })
-        .setIcon(android.graphics.drawable.Icon.createWithResource(ctx, R.mipmap.ic_shortcut_folder))
+    val label = target.name.ifBlank { "Depolama" }
+    val info = ShortcutInfo.Builder(ctx, "kisayol:" + target.path.hashCode())
+        .setShortLabel(label.take(24)).setLongLabel(label)
+        .setIcon(android.graphics.drawable.Icon.createWithAdaptiveBitmap(shortcutBitmap(target)))
         .setIntent(intent).build()
     return if (runCatching { sm.requestPinShortcut(info, null) }.getOrDefault(false)) "Ana ekrana ekleme penceresi açıldı" else "Kısayol eklenemedi"
 }
+
+/**
+ * Kısayol ikonu (Claude Design · Ana ekran kısayolu): krem zeminde öğenin kendi simgesi,
+ * sağ altta küçük kiremit Raf rozeti. Uyarlanabilir ikon: 108 birimlik kare, güvenli alan ortadaki 66.
+ */
+private fun shortcutBitmap(f: File): android.graphics.Bitmap {
+    val px = 432
+    val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+    val cv = android.graphics.Canvas(bmp)
+    val u = px / 108f
+    cv.drawColor(0xFFFFFDF8.toInt())
+    val (d, col) = if (f.isDirectory) FileIc.folder(f.name) else FileIc.of(extOf(f.name))
+    val path = androidx.core.graphics.PathParser.createPathFromPathData(d)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.6f; strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND; color = col.toArgb()
+    }
+    val s = 40f * u / 24f
+    cv.save(); cv.translate(54f * u - 12f * s, 52f * u - 12f * s); cv.scale(s, s); cv.drawPath(path, paint); cv.restore()
+    // Raf rozeti: kiremit kare, içinde krem çekmece
+    val bx = 62f * u; val by = 62f * u; val bs = 18f * u
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    fill.color = 0xFFFFFDF8.toInt(); cv.drawRoundRect(bx - 1.5f * u, by - 1.5f * u, bx + bs + 1.5f * u, by + bs + 1.5f * u, 6f * u, 6f * u, fill)
+    fill.color = 0xFFA8492B.toInt(); cv.drawRoundRect(bx, by, bx + bs, by + bs, 5f * u, 5f * u, fill)
+    fill.color = 0xFFFFFDF8.toInt(); cv.drawRoundRect(bx + 3.5f * u, by + 7.5f * u, bx + bs - 3.5f * u, by + bs - 4f * u, 2f * u, 2f * u, fill)
+    fill.color = 0xFF1F1D1A.toInt(); cv.drawRoundRect(bx + 7.5f * u, by + 10.6f * u, bx + bs - 7.5f * u, by + 11.8f * u, 0.6f * u, 0.6f * u, fill)
+    return bmp
+}
+
+/** Çöp kutusundaki öğelerin toplam boyutu. */
+private fun trashSizeOf(items: List<Trash.Item>?): Long = items.orEmpty().sumOf { it.file.walkBottomUp().filter { f -> f.isFile }.sumOf { f -> f.length() } }
 
 /** Ağdan doğrudan oynatılacak dosya. */
 private data class StreamReq(val conn: NetConn, val path: String, val name: String, val size: Long, val video: Boolean)
@@ -1048,6 +1185,7 @@ private sealed class Dlg {
     data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()
     data object EmptyTrash : Dlg()
+    data class CleanDelete(val files: List<File>, val trash: Boolean) : Dlg()
     data class RemoveNet(val conn: NetConn) : Dlg()
     data class NetDelete(val conn: NetConn, val dir: String, val entries: List<RemoteEntry>) : Dlg()
     data class NetRename(val conn: NetConn, val dir: String, val entry: RemoteEntry) : Dlg()

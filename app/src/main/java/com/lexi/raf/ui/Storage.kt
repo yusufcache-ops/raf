@@ -29,7 +29,7 @@ fun StorageScreen(
     Column(Modifier.fillMaxSize()) {
         TopBar("Depolama", onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 180.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (vol != null) {
@@ -49,19 +49,8 @@ fun StorageScreen(
                         if (low) "${sizeText(vol.free)} boş · depolama neredeyse dolu" else "${sizeText(vol.free)} boş",
                         style = T.small.copy(color = if (low) C.danger else C.soft, fontWeight = T.bodyM.fontWeight),
                     )
+                    AccentButton("Yer aç", onClean, Modifier.fillMaxWidth(), height = 48.dp)
                 }
-            }
-
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).glass(22.dp).tap(22.dp, onClean).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Glyph(Ic.trash, C.accent)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Temizlik", style = T.bodyM)
-                    Text("Yinelenen dosyaları ve boş klasörleri bul", style = T.small)
-                }
-                Glyph(Ic.chevron, C.muted, size = 18.dp)
             }
 
             Text("Kategoriler", style = T.section, modifier = Modifier.padding(start = 4.dp, top = 8.dp))

@@ -1,5 +1,8 @@
 package com.lexi.raf.ui
 
+import androidx.compose.foundation.layout.Spacer
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
@@ -101,6 +104,12 @@ fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (F
     val gallery = kind == PreviewKind.IMAGE && images.size > 1 && images.any { it.path == file.path }
     val pager = if (gallery) rememberPagerState(initialPage = images.indexOfFirst { it.path == file.path }.coerceAtLeast(0)) { images.size } else null
     val cur = if (pager != null) images[pager.currentPage.coerceIn(0, images.lastIndex)] else file
+    // Görsel denetimleri: %100–%300 arası %50 adımla yakınlaştırma
+    var zoomNow by remember(file) { mutableFloatStateOf(1f) }
+    var zoomCmd by remember(file) { mutableStateOf<Pair<Int, Float>?>(null) }
+    var zoomSeq by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pager?.currentPage) { zoomNow = 1f; zoomCmd = null }
+    val scope = rememberCoroutineScope()
     val typeLabel = when (kind) {
         PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; PreviewKind.PDF -> "PDF"; PreviewKind.OFFICE -> "Belge"; null -> "Dosya"
     }
@@ -118,6 +127,7 @@ fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (F
                         style = T.small,
                     )
                 }
+                if (!failed && kind != null) RoundButton(Ic.openWith, { onOpenWith(cur) })
                 RoundButton(Ic.share, { onShare(cur) })
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp).clipToBounds(), contentAlignment = Alignment.Center) {
@@ -126,15 +136,31 @@ fun ViewerScreen(file: File, images: List<File>, onBack: () -> Unit, onShare: (F
                     pager != null -> {
                         var zoomed by remember { mutableStateOf(false) }
                         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, beyondViewportPageCount = 1, key = { images[it].path }) { i ->
-                            ImagePreview(images[i], onZoom = { if (i == pager.currentPage) zoomed = it }) {}
+                            val here = i == pager.currentPage
+                            ImagePreview(images[i], onZoom = { if (here) zoomed = it }, cmd = if (here) zoomCmd else null, onScale = { if (here) zoomNow = it }) {}
                         }
                     }
-                    kind == PreviewKind.IMAGE -> ImagePreview(file, onZoom = {}) { failed = true }
+                    kind == PreviewKind.IMAGE -> ImagePreview(file, onZoom = {}, cmd = zoomCmd, onScale = { zoomNow = it }) { failed = true }
                     kind == PreviewKind.VIDEO -> VideoPreview(file) { failed = true }
                     kind == PreviewKind.PDF -> PdfPreview(file) { failed = true }
                     kind == PreviewKind.OFFICE -> OfficePreview(file) { failed = true }
                     else -> AudioPreview(file)
                 }
+            }
+            if (kind == PreviewKind.IMAGE && !failed) Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (pager != null) {
+                    RoundButton(Ic.back, { if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } })
+                    Text("${pager.currentPage + 1} / ${images.size}", style = T.small.copy(fontSize = 14.sp), modifier = Modifier.padding(horizontal = 4.dp))
+                    RoundButton(Ic.chevron, { if (pager.currentPage < images.lastIndex) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } })
+                }
+                Spacer(Modifier.weight(1f))
+                fun step(d: Float) { val z = ((Math.round(zoomNow * 2) / 2f) + d).coerceIn(1f, 3f); zoomSeq++; zoomCmd = zoomSeq to z }
+                RoundButton("M5 12h14", { step(-0.5f) })
+                Text("%${(zoomNow * 100).toInt()}", style = T.small.copy(fontSize = 14.sp), modifier = Modifier.padding(horizontal = 4.dp))
+                RoundButton("M12 5v14M5 12h14", { step(0.5f) })
             }
         }
     }
@@ -192,7 +218,7 @@ fun Modifier.zoomGestures(key: Any, scale: () -> Float, onChange: (zoom: Float, 
 
 /** Resim: iki parmakla yakınlaştırma, çift dokunuşla büyüt/sıfırla. */
 @Composable
-private fun ImagePreview(file: File, onZoom: (Boolean) -> Unit, onError: () -> Unit) {
+private fun ImagePreview(file: File, onZoom: (Boolean) -> Unit, cmd: Pair<Int, Float>? = null, onScale: (Float) -> Unit = {}, onError: () -> Unit) {
     var bmp by remember(file) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(file) { mutableStateOf(false) }
     var scale by remember(file) { mutableFloatStateOf(1f) }
@@ -202,6 +228,9 @@ private fun ImagePreview(file: File, onZoom: (Boolean) -> Unit, onError: () -> U
         if (b == null) { failed = true; onError() } else bmp = b.asImageBitmap()
     }
     LaunchedEffect(scale > 1f) { onZoom(scale > 1f) }
+    LaunchedEffect(scale) { onScale(scale) }
+    // Alttaki eksi/artı düğmeleri: ortadan yakınlaştır
+    LaunchedEffect(cmd) { val c = cmd ?: return@LaunchedEffect; scale = c.second; if (c.second == 1f) offset = Offset.Zero }
     val img = bmp
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()

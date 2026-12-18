@@ -81,7 +81,7 @@ fun ArchiveScreen(
                 locked != null -> EmptyState(Ic.warn, C.accent, "Bu arşiv şifreli", "İçini görmek için şifreyi gir.", "Şifre gir") { onPassword(locked == true) }
                 items == null -> Text("Açılıyor…", style = T.small, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
                 items.isEmpty() -> EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Arşivin bu bölümünde öğe yok.")
-                else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(items, key = { it.path }) { e ->
                         fun toggle() { selected = if (e.path in selected) selected - e.path else selected + e.path }
                         ItemRow(
