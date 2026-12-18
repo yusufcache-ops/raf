@@ -1,3 +1,2 @@
-- Yeni alt menü: ekranın altına sabit, yazısız 5 simge (Ana sayfa, Dosyalar, Arama, Favoriler, Ayarlar)
-- Seçili simgenin arkasındaki vurgu kayarak geçiyor
-- Favoriler artık alt menüden tek dokunuşla açılıyor
+- Alt menüde basılı tutup yana kaydır: parmağın altındaki sekmeye geçer, üstünde adı görünür, her geçişte hafif titreşim
+- Arama filtreleri ve etiketler artık ekrana sığıyor: taşanlar alt satıra iniyor

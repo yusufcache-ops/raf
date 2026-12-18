@@ -1,5 +1,20 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.lexi.raf.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -118,15 +133,15 @@ fun SearchScreen(
                 if (query.isNotEmpty()) Box(Modifier.size(36.dp).tap(18.dp) { onQuery("") }, contentAlignment = Alignment.Center) { Glyph(Ic.close, C.muted, size = 18.dp) }
             }
         }
-        LazyRow(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
+        FlowRow(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            run {
                 Box(
                     Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (inside) C.accent else C.glass, line = if (inside) C.accent else C.glassLine)
                         .tap(22.dp) { onInside(!inside) }.padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text("Dosya içinde", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (inside) C.onAccent else C.text)) }
             }
-            items(if (inside) emptyList() else Filter.entries) { f ->
+            (if (inside) emptyList() else Filter.entries).forEach { f ->
                 val on = f == filter
                 Box(
                     Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (on) C.accent else C.glass, line = if (on) C.accent else C.glassLine)
@@ -182,13 +197,24 @@ enum class Tab(val label: String, val d: String) {
 }
 
 /** Alt menü öğeleri: Favoriler bir sekme değil, Dosyalar'da favori görünümünü açar. */
-enum class NavItem(val d: String) { HOME(Ic.home), FILES(Ic.folder), SEARCH(Ic.search), FAVS(Ic.star), SETTINGS(Ic.settings) }
+enum class NavItem(val label: String, val d: String) {
+    HOME("Ana sayfa", Ic.home), FILES("Dosyalar", Ic.folder), SEARCH("Arama", Ic.search), FAVS("Favoriler", Ic.star), SETTINGS("Ayarlar", Ic.settings)
+}
 
-/** Alta sabit gezinme çubuğu: yazısız 5 simge, seçilinin arkasında kayan yumuşak vurgu. */
+/**
+ * Alta sabit gezinme çubuğu: yazısız 5 simge, seçilinin arkasında kayan vurgu.
+ * Basılı tutup yana kaydırınca parmağın altındaki sekmeye geçer, üstünde adı görünür.
+ */
 @Composable
 fun NavBar(current: NavItem, onSelect: (NavItem) -> Unit) {
     val items = NavItem.entries
-    val pos by animateFloatAsState(items.indexOf(current).toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "nav")
+    val haptic = LocalHapticFeedback.current
+    var hover by remember { mutableStateOf<Int?>(null) }
+    val cur = rememberUpdatedState(current)
+    val shown = hover ?: items.indexOf(current)
+    val pos by animateFloatAsState(shown.toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "nav")
+    val pill by animateFloatAsState(if (hover != null) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 600f), label = "pill")
+    val tip by animateFloatAsState(if (hover != null) 1f else 0f, tween(140), label = "tip")
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.fillMaxWidth().frost(RectangleShape, tint = Color(0xB30C0A14), fallback = Color(0xF20C0A14), line = null)
@@ -196,16 +222,53 @@ fun NavBar(current: NavItem, onSelect: (NavItem) -> Unit) {
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .navigationBarsPadding(),
         ) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp)) {
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp).pointerInput(Unit) {
+                    val cell = size.width.toFloat() / items.size
+                    fun at(x: Float) = (x / cell).toInt().coerceIn(0, items.lastIndex)
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { o ->
+                            val i = at(o.x); hover = i
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (items[i] != cur.value) onSelect(items[i])
+                        },
+                        onDrag = { ch, _ ->
+                            ch.consume()
+                            val i = at(ch.position.x)
+                            if (i != hover) { hover = i; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(items[i]) }
+                        },
+                        onDragEnd = { hover = null },
+                        onDragCancel = { hover = null },
+                    )
+                },
+            ) {
                 val w = maxWidth / items.size
-                Box(Modifier.offset(x = w * pos + (w - 60.dp) / 2, y = 8.dp).size(60.dp, 48.dp).background(C.accentSoft, RoundedCornerShape(24.dp)))
+                Box(
+                    Modifier.offset(x = w * pos + (w - 56.dp) / 2, y = 10.dp).size(56.dp, 44.dp)
+                        .graphicsLayer { scaleX = pill; scaleY = pill }
+                        .background(C.accentSoft, RoundedCornerShape(22.dp))
+                )
                 Row(Modifier.fillMaxSize()) {
-                    items.forEach { t ->
-                        Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp).tap(24.dp) { onSelect(t) }, contentAlignment = Alignment.Center) {
-                            Glyph(t.d, if (t == current) C.accent else C.muted)
+                    items.forEachIndexed { i, t ->
+                        Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 10.dp).tap(22.dp) { onSelect(t) }, contentAlignment = Alignment.Center) {
+                            Glyph(t.d, if (i == shown) C.accent else C.muted)
                         }
                     }
                 }
+            }
+        }
+        // Kaydırırken sekme adı balonu (çubuğun üstünde)
+        if (tip > 0f) BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).height(64.dp + 44.dp)) {
+            val w = maxWidth / items.size
+            Box(Modifier.offset(x = w * pos, y = 0.dp).width(w), contentAlignment = Alignment.Center) {
+                Text(
+                    items[shown].label,
+                    style = T.tiny.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold),
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer { alpha = tip; translationY = (1f - tip) * 12f }
+                        .wrapContentWidth(unbounded = true)
+                        .background(C.accent, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
         }
     }
