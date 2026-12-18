@@ -1,2 +1,3 @@
-- APK yükleme: bir APK'ya dokununca uygulamanın ikonu, adı, sürümü ve yüklü sürümü görünüyor; Yükle / Güncelle ile Raf içinden kuruluyor
-- Favoriler, kategori, etiket ya da aramadan açılan klasörden geri çıkınca geldiğin yere dönüyorsun
+- Arama: "Dosya içinde"ye basınca diğer filtreler artık kaybolmuyor; içerik aramasında da tür filtresi çalışıyor
+- Klavye açılınca alt panel klavyenin üstüne çıkıyor, yazdığın görünüyor
+- APK yükleme sayfası

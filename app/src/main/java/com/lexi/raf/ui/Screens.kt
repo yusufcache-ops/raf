@@ -2,6 +2,7 @@
 
 package com.lexi.raf.ui
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -133,7 +134,7 @@ fun SearchScreen(
                     contentAlignment = Alignment.Center,
                 ) { Text("Dosya içinde", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (inside) C.onInk else C.text)) }
             }
-            (if (inside) emptyList() else Filter.entries).forEach { f ->
+            Filter.entries.forEach { f ->
                 val on = f == filter
                 Box(
                     Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (on) C.ink else C.glass, line = if (on) C.ink else C.glassLine)
@@ -196,7 +197,7 @@ enum class NavItem(val label: String, val d: String) {
 /** Alt panelin dış kabı: kenarlardan ve alttan 12 dp, köşe 28 dp, sıcak gölge. */
 @Composable
 fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.fillMaxWidth().warmShadow(18.dp, RoundedCornerShape(28.dp))
                 .frost(RoundedCornerShape(28.dp), C.glass, C.glass)

@@ -15,6 +15,7 @@ import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
 import com.lexi.raf.data.Filter
+import com.lexi.raf.data.matches
 import com.lexi.raf.data.searchFiles
 import com.lexi.raf.data.categoryFiles
 import com.lexi.raf.data.biggestFiles
@@ -348,7 +349,7 @@ private fun App(
             results = emptyList(); contentStatus = "Dosyalar taranıyor…"
             delay(400)
             withContext(Dispatchers.IO) {
-                val cands = contentCandidates(ctx, prefs.showHidden)
+                val cands = contentCandidates(ctx, prefs.showHidden).filter { filter == Filter.ALL || filter.matches(it.name, 0, false) }
                 val found = ArrayList<Entry>()
                 for ((i, e) in cands.withIndex()) {
                     ensureActive()
