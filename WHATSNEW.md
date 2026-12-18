@@ -1,2 +1,3 @@
 - Ana sayfa sadeleşti: depolama özeti küçük bir kartta, kategoriler daha kompakt, Favoriler / Uygulamalar / Ağ tek kartta, etiketler küçüldü
+- Son dosyalar bölümü kaldırıldı
 - Depolama dağılımı açıklaması Depolama ekranına taşındı

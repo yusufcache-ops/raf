@@ -156,15 +156,6 @@ fun HomeScreen(
                 }
             }
         }
-
-        if (!stats?.recents.isNullOrEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Son dosyalar", style = T.h2, modifier = Modifier.padding(bottom = 6.dp))
-                stats!!.recents.forEach { f ->
-                    ItemRow(false, extOf(f.name), f.name, "${sizeText(f.length())} · ${dateText(f.lastModified())}") { onFile(f) }
-                }
-            }
-        }
     }
 }
 
