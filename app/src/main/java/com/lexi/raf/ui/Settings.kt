@@ -31,7 +31,7 @@ import com.lexi.raf.update.UpdateState
 import com.lexi.raf.update.Updater
 
 @Composable
-fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onTrash: () -> Unit, onTags: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onTrash: () -> Unit, onTags: () -> Unit, onSamples: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 120.dp),
@@ -61,6 +61,8 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
             NavRow("Çöp kutusu", if (trashCount == 0) "Boş" else "$trashCount öğe", onTrash)
             Divider()
             NavRow("Etiket adları", prefs.tagNames.joinToString(", "), onTags)
+            Divider()
+            NavRow("Deneme dosyaları oluştur", "Raf Deneme", onSamples)
         }
 
         SectionTitle("Uygulama")

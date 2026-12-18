@@ -45,6 +45,7 @@ import com.lexi.raf.ui.CleanScreen
 import com.lexi.raf.ui.CleanResult
 import com.lexi.raf.ui.Fact
 import com.lexi.raf.data.Props
+import com.lexi.raf.data.Samples
 import com.lexi.raf.data.queryFiles
 import com.lexi.raf.data.Clean
 import com.lexi.raf.data.TextFiles
@@ -632,7 +633,14 @@ private fun App(
                 inside = inside, onInside = { inside = it }, status = contentStatus,
             )
             Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true }, onSamples = {
+                    runJob("Deneme dosyaları oluşturuluyor") { prog ->
+                        fun raw(id: Int) = runCatching { ctx.resources.openRawResource(id).use { it.readBytes() } }.getOrNull()
+                        val d = Samples.create(internalRoot, raw(R.raw.ornek_rar5), raw(R.raw.ornek_sifreli5))
+                        prog(1f)
+                        withContext(Dispatchers.Main) { openDir(d); say("${d.name} klasörü oluşturuldu: önce BENİ OKU.txt'ye bak") }
+                    }
+                })
         }
     }
 

@@ -365,6 +365,41 @@ class RafTest {
         assertEquals(listOf("dolu" to "a"), moved)
     }
 
+    @Test fun denemeDosyalari() {
+        val parent = tmp()
+        val d = com.lexi.raf.data.Samples.create(parent, fixture("ornek-rar5.rar", tmp()).readBytes(), fixture("ornek-sifreli5.rar", tmp()).readBytes())
+        assertEquals("Raf Deneme", d.name)
+        assertEquals("Raf Deneme (2)", com.lexi.raf.data.Samples.create(parent, null, null).name)
+        // Arşivler açılır, şifreliler doğru şifreyle
+        assertEquals(listOf("Belgeler", "Resimler", "İç arşiv.zip"), Arc.children(Arc.list(File(d, "Arşivler/Arşiv.zip")), "").map { it.name })
+        assertEquals(listOf("alt klasör", "a.txt"), Arc.children(Arc.list(File(d, "Arşivler/Paket.7z")), "").map { it.name })
+        for (n in listOf("Şifreli.zip", "Şifreli.7z")) {
+            val a = File(d, "Arşivler/$n")
+            assertTrue(n, runCatching { Arc.extract(a, Arc.list(a, "raf123").map { it.path }.toSet(), "", File(d, "x-$n")) {} }.exceptionOrNull() is ArcPasswordException)
+            assertEquals(1, Arc.extract(a, Arc.children(Arc.list(a, "raf123"), "").map { it.path }.toSet(), "", File(d, "y-$n"), "raf123") {})
+        }
+        assertEquals(listOf("file1.txt"), Arc.children(Arc.list(File(d, "Arşivler/Şifreli.rar"), "junrar"), "").map { it.name })
+        // PNG ve WAV başlıkları, PDF yapısı, docx içerik araması, büyük günlük salt okunur, yinelenenler
+        val png = File(d, "Resimler/Deniz.png").readBytes()
+        assertEquals(0x89.toByte(), png[0]); assertEquals("IHDR", String(png, 12, 4)); assertEquals(640, java.nio.ByteBuffer.wrap(png, 16, 4).int)
+        val img = javax.imageio.ImageIO.read(File(d, "Resimler/Desen.png"))
+        assertEquals(512, img.width); assertEquals(0xB79CFF, img.getRGB(0, 0) and 0xFFFFFF)
+        assertEquals("RIFF", String(File(d, "Ses/Deneme sesi.wav").readBytes(), 0, 4))
+        val pdf = String(File(d, "Belgeler/Deneme belgesi.pdf").readBytes(), Charsets.ISO_8859_1)
+        assertTrue(pdf.startsWith("%PDF-1.4") && pdf.trimEnd().endsWith("%%EOF") && pdf.contains("/Count 2"))
+        val xrefAt = pdf.substringAfter("startxref\n").substringBefore("\n").toInt()
+        assertTrue(pdf.substring(xrefAt).startsWith("xref"))
+        // xref'teki her nesne konumu gerçekten "N 0 obj" ile başlar
+        pdf.substring(xrefAt).lines().drop(3).takeWhile { it.endsWith(" n ") }.forEachIndexed { i, l -> assertTrue(pdf.substring(l.take(10).toInt()).startsWith("${i + 1} 0 obj")) }
+        assertTrue(ContentSearch.contains(File(d, "Belgeler/Rapor.docx"), "zeytin"))
+        assertTrue(!com.lexi.raf.data.TextFiles.load(File(d, "Metin/Büyük günlük.log")).editable)
+        assertEquals("\r\n", com.lexi.raf.data.TextFiles.load(File(d, "Metin/Windows notu.txt")).lineEnding)
+        assertEquals(1, com.lexi.raf.data.Clean.duplicates(File(d, "Temizlik").listFiles()!!.filter { it.isFile }).size)
+        assertEquals(listOf("Boş klasör"), com.lexi.raf.data.Clean.emptyFolders(File(d, "Temizlik")).map { it.name })
+        assertTrue(File(d, "BENİ OKU.txt").readText().contains("raf123"))
+        assertTrue(File(d, "Arşivler").list()!!.none { it.startsWith(".") })
+    }
+
     @Test fun agYardimcilari() {
         assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
         assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))

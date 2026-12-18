@@ -1,5 +1,3 @@
-- Temizlik (Depolama > Temizlik): yinelenen dosyaları ve boş klasörleri bulur; kopyaları tek dokunuşla çöpe at
-- Dosya özellikleri: klasörün toplam boyutu, resmin çözünürlüğü, çekim tarihi ve kamerası, video/ses süresi; SHA-256 hesapla ve kopyala
-- Taşıdığın öğelerin favori ve etiketleri artık kaybolmaz
-- Etiket adlarını değiştir (Ayarlar > Etiket adları)
-- Ana ekrana klasör kısayolu, Raf'a kaydet, dosya seçici
+- Deneme dosyaları: Ayarlar > "Deneme dosyaları oluştur" ile dahili depolamaya "Raf Deneme" klasörü gelir
+- İçinde metin, resim, PDF, Word belgesi, ses, ZIP/7Z/RAR arşivleri (şifreli olanlar dahil) ve temizlik denemesi için kopya dosyalar var
+- Ne nasıl denenir ve şifreler klasördeki "BENİ OKU.txt" dosyasında
