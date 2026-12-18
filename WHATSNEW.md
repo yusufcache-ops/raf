@@ -1,3 +1,4 @@
-- Şifreli arşivler: şifreli ZIP, RAR ve 7Z açılır; şifre sorulur, yanlışsa yeniden sorulur
-- Toplu yeniden adlandırma: birden çok öğe seç, Diğer > Yeniden adlandır; "Ad 001, Ad 002 …" diye numaralanır
-- Seçim çubuğu sadeleşti: Kopyala, Taşı, Sil ve Diğer (Paylaş, Sıkıştır/Çıkar, Yeniden adlandır)
+- Wi-Fi ile paylaş (Ana sayfa): telefondaki dosyalara bilgisayarın tarayıcısından ulaş, indir ve yükle; kablo ve uygulama gerekmez
+- Etiketler: ⋮ panelinden öğelere renkli etiket ekle (Önemli, İş, Kişisel, Fatura, Sonra); ana sayfadan etikete göre listele
+- Dosya içinde arama: Arama'da "Dosya içinde"yi aç; metin, Word/Excel/PowerPoint ve PDF dosyalarının içinde arar
+- Şifreli ZIP, RAR ve 7Z açma; toplu yeniden adlandırma (Diğer > Yeniden adlandır)

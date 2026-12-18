@@ -3,6 +3,8 @@ package com.lexi.raf
 import com.lexi.raf.data.Arc
 import com.lexi.raf.data.ArcPasswordException
 import com.lexi.raf.data.Clash
+import com.lexi.raf.data.ContentSearch
+import com.lexi.raf.data.WebShare
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
@@ -261,6 +263,62 @@ class RafTest {
         val x = File(d, "x.txt").apply { writeText("x") }; File(d, "Yeni 001.txt").writeText("dokunma")
         assertTrue(runCatching { Ops.batchRename(listOf(x), "Yeni") }.isFailure)
         assertTrue(x.exists()); assertEquals("dokunma", File(d, "Yeni 001.txt").readText())
+    }
+
+    private fun http(method: String, url: String, body: ByteArray? = null): Pair<Int, String> {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.requestMethod = method
+        if (body != null) { c.doOutput = true; c.setFixedLengthStreamingMode(body.size); c.outputStream.use { it.write(body) } }
+        val code = c.responseCode
+        val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+        return code to text
+    }
+
+    @Test fun wifiPaylasim() {
+        val root = tmp()
+        File(root, "Belgeler").mkdirs(); File(root, "Belgeler/Türkçe not.txt").writeText("merhaba dünya")
+        File(root, ".raf-cop").mkdirs(); File(root, ".raf-cop/gizli.txt").writeText("gizli")
+        val secret = File(root.parentFile, "disarida-${System.nanoTime()}.txt").apply { writeText("dışarıda") }
+        WebShare(root, "abc234").use { s ->
+            val base = "http://127.0.0.1:${s.port}"
+            // Anahtar yoksa ya da yanlışsa hiçbir şey görünmez
+            assertEquals(404, http("GET", "$base/").first); assertEquals(404, http("GET", "$base/yanlis/b").first)
+            val home = http("GET", "$base/abc234")
+            assertEquals(200, home.first); assertTrue(home.second.contains("Belgeler")); assertTrue(!home.second.contains("raf-cop"))
+            val list = http("GET", "$base/abc234/b/Belgeler")
+            assertTrue(list.second.contains("Türkçe not.txt"))
+            assertEquals(200 to "merhaba dünya", http("GET", "$base/abc234/d/Belgeler/T%C3%BCrk%C3%A7e%20not.txt"))
+            // Gizli klasör ve kök dışına çıkış kapalı
+            assertEquals(404, http("GET", "$base/abc234/d/.raf-cop/gizli.txt").first)
+            assertEquals(404, http("GET", "$base/abc234/d/..%2F${secret.name}").first)
+            assertEquals(404, http("GET", "$base/abc234/d/Belgeler/..%2F..%2F${secret.name}").first)
+            // Yükleme: üzerine yazmaz, (2) eki alır
+            val up = http("POST", "$base/abc234/u/Belgeler?name=T%C3%BCrk%C3%A7e%20not.txt", "yeni içerik".toByteArray())
+            assertEquals(200 to "Türkçe not (2).txt", up)
+            assertEquals("yeni içerik", File(root, "Belgeler/Türkçe not (2).txt").readText()); assertEquals("merhaba dünya", File(root, "Belgeler/Türkçe not.txt").readText())
+            assertEquals(1, s.uploads)
+            assertEquals(200, http("POST", "$base/abc234/u/Belgeler?name=..%2F..%2Fkacak.txt", "x".toByteArray()).first)
+            assertTrue(File(root, "Belgeler/kacak.txt").exists() && !File(root.parentFile, "kacak.txt").exists())
+        }
+        secret.delete()
+        assertEquals(6, WebShare.newToken().length)
+    }
+
+    @Test fun icerikArama() {
+        val d = tmp()
+        val t = File(d, "not.txt").apply { writeText("x".repeat(40000) + " Toplantı İSTANBUL'da yapılacak " + "y".repeat(100)) }
+        assertTrue(ContentSearch.contains(t, "istanbul")); assertTrue(ContentSearch.contains(t, "TOPLANTI"))
+        assertTrue(!ContentSearch.contains(t, "ankara"))
+        // Parça sınırına denk gelen eşleşme
+        assertTrue(ContentSearch.streamContains(("a".repeat(32 * 1024 - 3) + "kelime").byteInputStream(), "kelime"))
+        // docx: sıkıştırılmış XML içinde, etiketler arasında
+        val docx = File(d, "rapor.docx")
+        java.util.zip.ZipOutputStream(docx.outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("word/document.xml"))
+            z.write("<w:document><w:p><w:r><w:t>Yıllık bütçe</w:t></w:r><w:r><w:t>raporu</w:t></w:r></w:p></w:document>".toByteArray()); z.closeEntry()
+        }
+        assertTrue(ContentSearch.contains(docx, "bütçe")); assertTrue(!ContentSearch.contains(docx, "w:document"))
+        assertTrue(!ContentSearch.contains(File(d, "resim.jpg").apply { writeText("bütçe") }, "bütçe"))
     }
 
     @Test fun agYardimcilari() {

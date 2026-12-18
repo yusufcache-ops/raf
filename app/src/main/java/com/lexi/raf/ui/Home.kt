@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import com.lexi.raf.data.TAG_NAMES
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -52,6 +54,9 @@ fun HomeScreen(
     onApps: () -> Unit,
     netCount: Int,
     onNet: () -> Unit,
+    onShare: () -> Unit,
+    tagCounts: List<Int>,
+    onTag: (Int) -> Unit,
     onFile: (File) -> Unit,
 ) {
     Column(
@@ -149,6 +154,30 @@ fun HomeScreen(
             if (netCount > 0) Text("$netCount", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
             Glyph(Ic.chevron, C.muted, size = 18.dp)
         }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).glass(20.dp).tap(20.dp, onShare).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Glyph(Ic.share, C.accent)
+            Text("Wi-Fi ile paylaş", style = T.bodyM, modifier = Modifier.weight(1f))
+            Glyph(Ic.chevron, C.muted, size = 18.dp)
+        }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Etiketler", style = T.h2)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TAG_NAMES.forEachIndexed { i, n ->
+                    Row(
+                        Modifier.height(44.dp).glass(22.dp).tap(22.dp) { onTag(i) }.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(10.dp).background(TagColors[i], RoundedCornerShape(5.dp)))
+                        Text(n, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                        Text("${tagCounts.getOrElse(i) { 0 }}", style = T.tiny)
+                    }
+                }
+            }
         }
 
         if (!stats?.recents.isNullOrEmpty()) {

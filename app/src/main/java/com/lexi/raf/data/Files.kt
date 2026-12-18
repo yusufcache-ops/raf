@@ -29,6 +29,9 @@ data class Entry(
     val ext: String get() = if (isDir) "" else extOf(name)
 }
 
+/** Etiketler: sabit beş renk; sıra numarası kimliktir. */
+val TAG_NAMES = listOf("Önemli", "İş", "Kişisel", "Fatura", "Sonra")
+
 enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO, PDF }
 
 private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")

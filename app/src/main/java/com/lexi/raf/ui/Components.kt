@@ -113,7 +113,7 @@ fun CheckDot(on: Boolean) {
 fun ItemRow(
     isDir: Boolean, ext: String, title: String, meta: String,
     selecting: Boolean = false, selected: Boolean = false,
-    onLong: (() -> Unit)? = null, onMore: (() -> Unit)? = null, onClick: () -> Unit,
+    onLong: (() -> Unit)? = null, onMore: (() -> Unit)? = null, dots: List<Color> = emptyList(), onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().background(if (selected) C.accentSoft else Color.Transparent, RoundedCornerShape(18.dp)),
@@ -126,7 +126,10 @@ fun ItemRow(
         ) {
             ItemBadge(isDir, ext)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    dots.forEach { Box(Modifier.size(8.dp).background(it, RoundedCornerShape(4.dp))) }
+                }
                 Text(meta, style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (selecting) CheckDot(selected)

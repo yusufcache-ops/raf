@@ -33,6 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lexi.raf.data.Entry
+import com.lexi.raf.data.TAG_NAMES
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 /** Dosya detayı paneli (Claude Design · Dosya detayı). */
 data class DetailActions(
@@ -45,7 +48,7 @@ data class DetailActions(
 )
 
 @Composable
-fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, String>>, fav: Boolean, onFav: () -> Unit, actions: DetailActions, onClose: () -> Unit) {
+fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, String>>, fav: Boolean, onFav: () -> Unit, tags: Set<Int>, onTag: (Int) -> Unit, actions: DetailActions, onClose: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
@@ -81,6 +84,18 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                             Text(v, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TAG_NAMES.forEachIndexed { i, n ->
+                        val on = i in tags
+                        Row(
+                            Modifier.height(40.dp).glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) TagColors[i] else C.glassLine).tap(20.dp) { onTag(i) }.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Box(Modifier.size(9.dp).background(TagColors[i], RoundedCornerShape(5.dp)))
+                            Text(n, style = T.bodyM.copy(fontSize = T.small.fontSize))
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

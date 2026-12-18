@@ -45,6 +45,21 @@ class Prefs(ctx: Context) {
     fun saveNet(c: NetConn) = storeNets(if (nets.any { it.id == c.id }) nets.map { if (it.id == c.id) c else it } else nets + c)
     fun removeNet(id: String) = storeNets(nets.filter { it.id != id })
 
+    /** Etiketler: dosya yolu -> etiket numaraları. */
+    var tags by mutableStateOf(loadTags()); private set
+    private fun loadTags(): Map<String, Set<Int>> = runCatching {
+        val o = org.json.JSONObject(sp.getString("tags", "{}")!!)
+        o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } }
+    }.getOrDefault(emptyMap())
+    private fun storeTags(v: Map<String, Set<Int>>) {
+        tags = v.filterValues { it.isNotEmpty() }
+        val o = org.json.JSONObject(); tags.forEach { (k, ids) -> o.put(k, JSONArray(ids.sorted())) }
+        sp.edit().putString("tags", o.toString()).apply()
+    }
+    fun toggleTag(path: String, id: Int) { val cur = tags[path].orEmpty(); storeTags(tags + (path to if (id in cur) cur - id else cur + id)) }
+    fun moveTags(old: String, new: String) { tags[old]?.let { storeTags(tags - old + (new to it)) } }
+    fun pathsWith(id: Int): List<String> = tags.filterValues { id in it }.keys.toList()
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

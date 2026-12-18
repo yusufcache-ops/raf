@@ -85,6 +85,7 @@ fun SearchScreen(
     results: List<Entry>?, history: List<String>,
     onSubmit: () -> Unit, onClearHistory: () -> Unit,
     onOpen: (Entry) -> Unit, onMore: (Entry) -> Unit,
+    inside: Boolean, onInside: (Boolean) -> Unit, status: String?,
 ) {
     val focus = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -96,7 +97,7 @@ fun SearchScreen(
             ) {
                 Glyph(Ic.search, C.muted)
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Dosya adı ara", style = T.body.copy(color = C.muted, fontSize = T.body.fontSize * 16 / 15))
+                    if (query.isEmpty()) Text(if (inside) "Dosyaların içinde ara" else "Dosya adı ara", style = T.body.copy(color = C.muted, fontSize = T.body.fontSize * 16 / 15))
                     BasicTextField(
                         query, onQuery, singleLine = true,
                         textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
@@ -110,7 +111,14 @@ fun SearchScreen(
             }
         }
         LazyRow(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(Filter.entries) { f ->
+            item {
+                Box(
+                    Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (inside) C.accent else C.glass, line = if (inside) C.accent else C.glassLine)
+                        .tap(22.dp) { onInside(!inside) }.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Dosya içinde", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (inside) C.onAccent else C.text)) }
+            }
+            items(if (inside) emptyList() else Filter.entries) { f ->
                 val on = f == filter
                 Box(
                     Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (on) C.accent else C.glass, line = if (on) C.accent else C.glassLine)
@@ -119,10 +127,11 @@ fun SearchScreen(
                 ) { Text(f.label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (on) C.onAccent else C.text)) }
             }
         }
-        val showHist = query.isBlank() && filter == Filter.ALL
+        val showHist = query.isBlank() && (inside || filter == Filter.ALL)
         Text(
             when {
                 showHist -> if (history.isEmpty()) "" else "Son aramalar"
+                status != null -> status
                 results == null -> "Aranıyor…"
                 results.size >= 300 -> "300+ sonuç"
                 else -> "${results.size} sonuç"

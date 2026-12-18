@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun BrowserScreen(
     onEndSelect: () -> Unit,
     onSelectAll: () -> Unit,
     onDual: (() -> Unit)? = null,
+    tagDots: (String) -> List<Color> = { emptyList() },
     emptyText: Pair<String, String> = "Dosya bulunamadı" to "Bu türde dosya yok.",
 ) {
     val selecting = selected.isNotEmpty()
@@ -136,7 +138,10 @@ fun BrowserScreen(
                             }
                             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(e.name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(e.gridMeta(), style = T.tiny)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(e.gridMeta(), style = T.tiny)
+                                    tagDots(e.file.path).forEach { Box(Modifier.size(7.dp).background(it, RoundedCornerShape(4.dp))) }
+                                }
                             }
                         }
                     }
@@ -145,7 +150,7 @@ fun BrowserScreen(
                     items(state.items, key = { it.file.path }) { e ->
                         ItemRow(
                             e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
-                            onLong = { onLong(e) }, onMore = { onMore(e) },
+                            onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path),
                         ) { onOpen(e) }
                     }
                 }

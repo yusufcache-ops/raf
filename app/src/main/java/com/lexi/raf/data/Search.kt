@@ -74,6 +74,12 @@ fun categoryFiles(ctx: Context, cat: Category, showHidden: Boolean, limit: Int =
     }
 }
 
+/** İçinde metin aranabilecek dosyalar (metin, Office, PDF), yeniden eskiye. */
+fun contentCandidates(ctx: Context, showHidden: Boolean, limit: Int = 5000): List<Entry> =
+    queryFiles(ctx, "${MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL", null, BY_DATE, showHidden, limit) { name, _, _, _ ->
+        name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT) in ContentSearch.allExts
+    }
+
 /** En büyük dosyalar. */
 fun biggestFiles(ctx: Context, showHidden: Boolean, limit: Int = 10): List<Entry> =
     queryFiles(ctx, "${MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL", null, "${MediaStore.Files.FileColumns.SIZE} DESC", showHidden, limit) { _, _, _, _ -> true }

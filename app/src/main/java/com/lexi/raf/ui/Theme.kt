@@ -126,3 +126,6 @@ fun Modifier.frost(shape: Shape, tint: Color, fallback: Color, line: Color? = C.
 }
 
 fun Modifier.frost(radius: Dp, tint: Color, fallback: Color): Modifier = frost(RoundedCornerShape(radius), tint, fallback)
+
+/** Etiket renkleri (sıra TAG_NAMES ile aynı): kırmızı, mavi, yeşil, turuncu, pembe. */
+val TagColors = listOf(Color(0xFFFF8A8A), Color(0xFF8AB4FF), Color(0xFF7EE0A1), Color(0xFFFFC078), Color(0xFFF5A3D6))
