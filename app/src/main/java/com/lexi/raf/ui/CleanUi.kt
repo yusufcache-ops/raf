@@ -37,7 +37,7 @@ fun CleanScreen(
     Column(Modifier.fillMaxSize()) {
         TopBar("Temizlik", onBack)
         Text(status, style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp))
-        if (result != null) LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 130.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (result != null) LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
                 Text("Boş klasörler", style = T.section, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp))
             }

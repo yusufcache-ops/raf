@@ -26,6 +26,9 @@ import com.lexi.raf.ui.DualScreen
 import com.lexi.raf.ui.LocalHaze
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import dev.chrisbanes.haze.HazeState
@@ -523,7 +526,12 @@ private fun App(
 
     // Ekran içeriği bulanıklığın kaynağıdır; üstündeki çubuklar ve paneller onu bulanık gösterir
     val haze = LocalHaze.current
-    Box(if (haze != null) Modifier.fillMaxSize().haze(haze) else Modifier.fillMaxSize()) {
+    // Alt menü görünürken içerik menünün üstünde biter (altından akmaz)
+    val navShown = !(tab == Tab.FILES && dual) && !(tab == Tab.HOME && netOpen && netConn != null) &&
+        !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
+        !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
+    val area = if (navShown) Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 64.dp) else Modifier.fillMaxSize()
+    Box(if (haze != null) area.haze(haze) else area) {
     CompositionLocalProvider(LocalHaze provides null) {
     Crossfade(tab, label = "sekme") { t ->
         when (t) {

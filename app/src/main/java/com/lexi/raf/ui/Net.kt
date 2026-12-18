@@ -76,7 +76,7 @@ fun NetScreen(nets: List<NetConn>, onBack: () -> Unit, onAdd: () -> Unit, onOpen
         }
         Text("Aynı ağdaki bilgisayar ve sunuculardaki paylaşımlar.", style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp))
         if (nets.isEmpty()) EmptyState(IC_NET, C.accent, "Henüz ağ konumu yok", "Bilgisayarındaki paylaşılan klasörü (SMB) ya da bir FTP sunucusunu ekle.", "Konum ekle", onAdd)
-        else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(nets, key = { it.id }) { c ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(
@@ -262,7 +262,7 @@ fun RemoteScreen(
             RemoteState.Loading -> Text("Bağlanıyor…", style = T.small, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             is RemoteState.Failed -> EmptyState(Ic.warn, C.danger, "Bağlanılamadı", s.message, "Yeniden dene") { retry++ }
             is RemoteState.Ready -> if (s.items.isEmpty()) EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Kopyaladığın dosyaları buraya yükleyebilirsin.")
-            else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(s.items, key = { it.name }) { e ->
                     fun toggle() { selected = if (e.name in selected) selected - e.name else selected + e.name }
                     ItemRow(

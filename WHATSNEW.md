@@ -1,2 +1,2 @@
-- Alt menüde basılı tutup yana kaydır: parmağın altındaki sekmeye geçer, üstünde adı görünür, her geçişte hafif titreşim
-- Arama filtreleri ve etiketler artık ekrana sığıyor: taşanlar alt satıra iniyor
+- İçerik artık alt menünün arkasından akmıyor, menünün hemen üstünde bitiyor (Claude'daki gibi)
+- Listelerin sonundaki boşluk azaltıldı

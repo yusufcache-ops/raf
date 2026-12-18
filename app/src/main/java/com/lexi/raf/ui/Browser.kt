@@ -114,7 +114,7 @@ fun BrowserScreen(
             }
         }
 
-        val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 120.dp)
+        val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 96.dp)
         when (state) {
             DirState.Loading -> Skeleton()
             DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)
