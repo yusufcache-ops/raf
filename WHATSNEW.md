@@ -1,4 +1,5 @@
-- Ana ekrana klasör kısayolu: bir klasörün ⋮ panelinde "Ana ekrana"
-- Raf'a kaydet: başka bir uygulamada Paylaş > Raf'a kaydet, sonra klasörü seçip "Buraya kaydet"
-- Dosya seçici: başka uygulamalar dosya isterken (ör. WhatsApp'ta belge eklerken) Raf'ı seçebilirsin
-- Metin düzenleyici, yeni metin dosyası, resimde kaydırma, PDF yakınlaştırma, arka planda müzik
+- Temizlik (Depolama > Temizlik): yinelenen dosyaları ve boş klasörleri bulur; kopyaları tek dokunuşla çöpe at
+- Dosya özellikleri: klasörün toplam boyutu, resmin çözünürlüğü, çekim tarihi ve kamerası, video/ses süresi; SHA-256 hesapla ve kopyala
+- Taşıdığın öğelerin favori ve etiketleri artık kaybolmaz
+- Etiket adlarını değiştir (Ayarlar > Etiket adları)
+- Ana ekrana klasör kısayolu, Raf'a kaydet, dosya seçici

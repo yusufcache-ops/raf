@@ -24,7 +24,7 @@ import com.lexi.raf.sizeText
 @Composable
 fun StorageScreen(
     vol: Volume?, stats: MediaStats?, big: List<Entry>?,
-    onBack: () -> Unit, onCategory: (Category) -> Unit, onOpen: (Entry) -> Unit, onMore: (Entry) -> Unit,
+    onBack: () -> Unit, onCategory: (Category) -> Unit, onOpen: (Entry) -> Unit, onMore: (Entry) -> Unit, onClean: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Depolama", onBack)
@@ -50,6 +50,18 @@ fun StorageScreen(
                         style = T.small.copy(color = if (low) C.danger else C.soft, fontWeight = T.bodyM.fontWeight),
                     )
                 }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).glass(22.dp).tap(22.dp, onClean).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Glyph(Ic.trash, C.accent)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Temizlik", style = T.bodyM)
+                    Text("Yinelenen dosyaları ve boş klasörleri bul", style = T.small)
+                }
+                Glyph(Ic.chevron, C.muted, size = 18.dp)
             }
 
             Text("Kategoriler", style = T.section, modifier = Modifier.padding(start = 4.dp, top = 8.dp))

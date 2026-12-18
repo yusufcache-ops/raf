@@ -33,11 +33,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lexi.raf.data.Entry
-import com.lexi.raf.data.TAG_NAMES
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 
 /** Dosya detayı paneli (Claude Design · Dosya detayı). */
+/** Detay panelinde bir bilgi satırı; [onClick] varsa dokunulabilir (ör. SHA-256 hesapla). */
+data class Fact(val k: String, val v: String, val onClick: (() -> Unit)? = null)
+
 data class DetailActions(
     val open: () -> Unit,
     val openWith: () -> Unit,
@@ -49,7 +53,7 @@ data class DetailActions(
 )
 
 @Composable
-fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, String>>, fav: Boolean, onFav: () -> Unit, tags: Set<Int>, onTag: (Int) -> Unit, actions: DetailActions, onClose: () -> Unit) {
+fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolean, onFav: () -> Unit, tagNames: List<String>, tags: Set<Int>, onTag: (Int) -> Unit, actions: DetailActions, onClose: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
@@ -63,7 +67,7 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                 Modifier.fillMaxWidth()
                     .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = Color(0xC7181526), fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
-                    .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
+                    .navigationBarsPadding().heightIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(Color(0x47FFFFFF), RoundedCornerShape(2.dp)))
@@ -79,16 +83,19 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Pair<String, Strin
                     RoundButton(Ic.close, onClose)
                 }
                 Column {
-                    facts.forEach { (k, v) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(k, style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
-                            Text(v, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                    facts.forEach { f ->
+                        Row(
+                            (if (f.onClick != null) Modifier.fillMaxWidth().tap(8.dp, f.onClick) else Modifier.fillMaxWidth()).padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Text(f.k, style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
+                            Text(f.v, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (f.onClick != null) C.accent else C.text), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TAG_NAMES.forEachIndexed { i, n ->
+                    tagNames.forEachIndexed { i, n ->
                         val on = i in tags
                         Row(
                             Modifier.height(40.dp).glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) TagColors[i] else C.glassLine).tap(20.dp) { onTag(i) }.padding(horizontal = 12.dp),

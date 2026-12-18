@@ -337,6 +337,34 @@ class RafTest {
         assertEquals("ayar.json", com.lexi.raf.data.TextFiles.create(d, "ayar.json").name)
     }
 
+    @Test fun ozelliklerVeTemizlik() {
+        val root = tmp()
+        File(root, "a/b").mkdirs(); File(root, "a/x.txt").writeText("12345"); File(root, "a/b/y.txt").writeText("123")
+        assertEquals(com.lexi.raf.data.Props.FolderStats(8, 2, 1), com.lexi.raf.data.Props.folderStats(File(root, "a")))
+        assertEquals("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", com.lexi.raf.data.Props.sha256(File(root, "a/x.txt").apply { writeText("hello") }))
+        // Yinelenenler: aynı içerik (küçük ve büyük), aynı boyutlu farklı içerik
+        val big = ByteArray(300_000) { (it % 97).toByte() }
+        val d1 = File(root, "foto.jpg").apply { writeBytes(big); setLastModified(1_000_000) }
+        val d2 = File(root, "a/foto kopya.jpg").apply { writeBytes(big); setLastModified(2_000_000) }
+        val diff = File(root, "farkli.jpg").apply { writeBytes(big.copyOf().also { it[150_000] = 1 }) }
+        val s1 = File(root, "not1.txt").apply { writeText("aynı") }; val s2 = File(root, "not2.txt").apply { writeText("aynı") }
+        val groups = com.lexi.raf.data.Clean.duplicates(listOf(d2, diff, s1, d1, s2, File(root, "bos.txt").apply { writeText("") }, File(root, "bos2.txt").apply { writeText("") }))
+        assertEquals(2, groups.size)
+        assertEquals(listOf(d1, d2), groups[0]) // büyük grup önce, en eski asıl
+        assertEquals(setOf(s1, s2), groups[1].toSet())
+        // Boş klasörler: yalnızca boş alt klasörleri olan da boş sayılır; gizli ve Android dokunulmaz
+        File(root, "bos1/ic/ic2").mkdirs(); File(root, "bos2").mkdirs(); File(root, ".gizli").mkdirs(); File(root, "Android/data").mkdirs()
+        File(root, "dolu/bos3").mkdirs(); File(root, "dolu/f.txt").writeText("x")
+        val empty = com.lexi.raf.data.Clean.emptyFolders(root).map { it.relativeTo(root).path }
+        assertEquals(listOf("a/b".takeIf { false }, "bos1", "bos2", "dolu/bos3").filterNotNull(), empty)
+        assertEquals(3, com.lexi.raf.data.Clean.deleteEmpty(com.lexi.raf.data.Clean.emptyFolders(root)))
+        assertTrue(!File(root, "bos1").exists() && File(root, "dolu/f.txt").exists() && File(root, ".gizli").exists())
+        // Taşınan öğeler bildirilir (favori/etiket takibi için)
+        val moved = ArrayList<Pair<String, String>>()
+        Ops.transfer(listOf(File(root, "dolu")), File(root, "a"), move = true, clash = Clash.KEEP_BOTH, onMoved = { x, y -> moved += x.name to y.parentFile!!.name }) {}
+        assertEquals(listOf("dolu" to "a"), moved)
+    }
+
     @Test fun agYardimcilari() {
         assertEquals("a (2).txt", uniqueIn(setOf("a.txt"), "a.txt"))
         assertEquals("a (3).txt", uniqueIn(setOf("a.txt", "a (2).txt"), "a.txt"))

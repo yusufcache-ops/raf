@@ -60,6 +60,19 @@ class Prefs(ctx: Context) {
     fun moveTags(old: String, new: String) { tags[old]?.let { storeTags(tags - old + (new to it)) } }
     fun pathsWith(id: Int): List<String> = tags.filterValues { id in it }.keys.toList()
 
+    var tagNames by mutableStateOf(TAG_NAMES.indices.map { sp.getString("tagName$it", null) ?: TAG_NAMES[it] }); private set
+    fun renameTag(id: Int, name: String) {
+        val n = name.trim().take(20).ifEmpty { TAG_NAMES[id] }
+        tagNames = tagNames.toMutableList().also { it[id] = n }; sp.edit().putString("tagName$id", n).apply()
+    }
+
+    /** Taşınan öğenin (ve klasörse içindekilerin) favori ve etiketleri yeni yolu izler. */
+    fun movePaths(old: String, new: String) {
+        fun map(p: String) = when { p == old -> new; p.startsWith("$old/") -> new + p.removePrefix(old); else -> p }
+        if (favorites.any { map(it) != it }) saveFavs(favorites.map(::map).toSet())
+        if (tags.keys.any { map(it) != it }) storeTags(tags.mapKeys { map(it.key) })
+    }
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

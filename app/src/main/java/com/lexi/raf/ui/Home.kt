@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
-import com.lexi.raf.data.TAG_NAMES
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -55,6 +54,7 @@ fun HomeScreen(
     netCount: Int,
     onNet: () -> Unit,
     onShare: () -> Unit,
+    tagNames: List<String>,
     tagCounts: List<Int>,
     onTag: (Int) -> Unit,
     onFile: (File) -> Unit,
@@ -167,7 +167,7 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Etiketler", style = T.h2)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TAG_NAMES.forEachIndexed { i, n ->
+                tagNames.forEachIndexed { i, n ->
                     Row(
                         Modifier.height(44.dp).glass(22.dp).tap(22.dp) { onTag(i) }.padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),

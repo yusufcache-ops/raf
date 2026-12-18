@@ -35,7 +35,7 @@ object Ops {
      * Kopyalar ya da taşır. Aynı klasöre kopyalamada otomatik "(2)" eki verilir.
      * Döndürdüğü: başarıyla işlenen öğe sayısı.
      */
-    fun transfer(srcs: List<File>, dest: File, move: Boolean, clash: Clash, progress: (Float) -> Unit): Int {
+    fun transfer(srcs: List<File>, dest: File, move: Boolean, clash: Clash, onMoved: (from: File, to: File) -> Unit = { _, _ -> }, progress: (Float) -> Unit): Int {
         srcs.forEach { if (it.isDirectory && isInside(dest, it)) throw IOException("Klasör kendi içine ${if (move) "taşınamaz" else "kopyalanamaz"}") }
         val total = srcs.sumOf { sizeOf(it) }.coerceAtLeast(1)
         var done = 0L
@@ -54,10 +54,12 @@ object Ops {
             }
             // Aynı birimde taşıma: anında yeniden adlandırma
             if (move && src.renameTo(target)) {
+                onMoved(src, target)
                 done += sizeOf(target); progress(done.toFloat() / total); count++; continue
             }
             copyTree(src, target) { n -> done += n; progress(done.toFloat() / total) }
             if (move && !src.deleteRecursively()) throw IOException("${src.name} kopyalandı ama eski yerinden silinemedi")
+            if (move) onMoved(src, target)
             count++
         }
         progress(1f)

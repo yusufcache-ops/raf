@@ -41,6 +41,12 @@ import com.lexi.raf.data.RandomSource
 import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.ui.ArchiveScreen
 import com.lexi.raf.ui.ShareScreen
+import com.lexi.raf.ui.CleanScreen
+import com.lexi.raf.ui.CleanResult
+import com.lexi.raf.ui.Fact
+import com.lexi.raf.data.Props
+import com.lexi.raf.data.queryFiles
+import com.lexi.raf.data.Clean
 import com.lexi.raf.data.TextFiles
 import com.lexi.raf.data.Incoming
 import com.lexi.raf.data.Receive
@@ -263,6 +269,14 @@ private fun App(
     var moreSheet by remember { mutableStateOf(false) }
     var createSheet by remember { mutableStateOf(false) }
     var gallery by remember { mutableStateOf<List<File>>(emptyList()) }
+    var cleanOpen by rememberSaveable { mutableStateOf(false) }
+    var cleanResult by remember { mutableStateOf<CleanResult?>(null) }
+    var cleanStatus by remember { mutableStateOf("") }
+    var cleanSel by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var cleanRescan by remember { mutableIntStateOf(0) }
+    var tagsSheet by remember { mutableStateOf(false) }
+    var extraFacts by remember { mutableStateOf<List<Fact>>(emptyList()) }
+    var sha by remember { mutableStateOf<Pair<String, String>?>(null) } // yol -> özet
     var arcs by remember { mutableStateOf<List<File>>(emptyList()) } // açık arşivler; iç içe arşivde sonuncusu görünür
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
@@ -339,6 +353,30 @@ private fun App(
     fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); favOpen = false; tagOpen = null; category = c; tab = Tab.FILES }
     fun openFavs() { dirState = DirState.Loading; selected = emptySet(); category = null; tagOpen = null; favOpen = true; tab = Tab.FILES }
     fun openTag(id: Int) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = id; tab = Tab.FILES }
+    // Temizlik: açılınca (ve silmeden sonra) tara
+    LaunchedEffect(cleanOpen, cleanRescan, refresh) {
+        if (!cleanOpen) return@LaunchedEffect
+        cleanResult = null; cleanStatus = "Boş klasörler aranıyor…"
+        val root = internalRoot
+        val empty = withContext(Dispatchers.IO) { Clean.emptyFolders(root) }
+        cleanStatus = "Yinelenen dosyalar aranıyor…"
+        val files = withContext(Dispatchers.IO) { queryFiles(ctx, null, null, "_size DESC", false, 200_000) { _, _, isDir, _ -> !isDir }.map { it.file } }
+        val dupes = withContext(Dispatchers.IO) { Clean.duplicates(files) { p -> cleanStatus = "Yinelenen dosyalar aranıyor… %${(p * 100).toInt()}" } }
+        cleanResult = CleanResult(dupes, empty)
+        cleanSel = dupes.flatMap { it.drop(1) }.map { it.path }.toSet()
+        val save = dupes.sumOf { it[0].length() * (it.size - 1) }
+        cleanStatus = if (dupes.isEmpty() && empty.isEmpty()) "Temizlenecek bir şey bulunamadı" else "${dupes.size} grup yinelenen dosya (${sizeText(save)}) · ${empty.size} boş klasör"
+    }
+    // Detay paneli: klasör boyutu, resim/medya bilgileri
+    LaunchedEffect(detail?.file?.path) {
+        extraFacts = emptyList()
+        val e = detail ?: return@LaunchedEffect
+        if (e.isDir) {
+            extraFacts = listOf(Fact("Toplam boyut", "Hesaplanıyor…"))
+            val st = withContext(Dispatchers.IO) { Props.folderStats(e.file) }
+            extraFacts = listOf(Fact("Toplam boyut", "${sizeText(st.size)} · ${st.files} dosya, ${st.folders} klasör"))
+        } else extraFacts = withContext(Dispatchers.IO) { Props.mediaFacts(e.file) }.map { Fact(it.first, it.second) }
+    }
     // Ana ekran kısayolu: klasörü aç
     LaunchedEffect(incoming) {
         val od = incoming as? Incoming.OpenDir ?: return@LaunchedEffect
@@ -413,7 +451,9 @@ private fun App(
     fun paste(c: Clip, dest: File, clash: Clash) {
         clip = null; clashAsk = null
         runJob(if (c.move) "Taşınıyor" else "Kopyalanıyor") { prog ->
-            val n = Ops.transfer(c.files, dest, c.move, clash, prog)
+            val moved = ArrayList<Pair<String, String>>()
+            val n = Ops.transfer(c.files, dest, c.move, clash, onMoved = { a, b -> moved += a.path to b.path }, progress = prog)
+            withContext(Dispatchers.Main) { moved.forEach { (a, b) -> prefs.movePaths(a, b) } }
             say("$n öğe ${if (c.move) "taşındı" else "kopyalandı"}")
         }
     }
@@ -451,6 +491,8 @@ private fun App(
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.HOME && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
             tab == Tab.HOME && shareOpen -> shareOpen = false
+            tab == Tab.HOME && cleanOpen -> { cleanOpen = false; cleanSel = emptySet() }
+            tagsSheet -> tagsSheet = false
             tab == Tab.HOME && appsOpen -> appsOpen = false
             tab == Tab.FILES && dual -> dual = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
@@ -459,7 +501,7 @@ private fun App(
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet || cleanOpen || tagsSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -510,12 +552,21 @@ private fun App(
                 )
             } else if (shareOpen) ShareScreen(internalRoot, onBack = { shareOpen = false }, onUploaded = { refresh++ })
             else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
+            else if (cleanOpen) CleanScreen(
+                cleanResult, cleanStatus, cleanSel, internalRoot.path,
+                onBack = { cleanOpen = false; cleanSel = emptySet() },
+                onToggle = { f -> cleanSel = if (f.path in cleanSel) cleanSel - f.path else cleanSel + f.path },
+                onOpen = { f -> if (f.isDirectory) openDir(f) else openAny(f) },
+                onDeleteSelected = { val fs = cleanSel.map(::File); cleanSel = emptySet(); askDelete(fs) },
+                onDeleteEmpty = { cleanResult?.empty?.takeIf { it.isNotEmpty() }?.let { dialog = Dlg.DeleteEmpty(it) } },
+            )
             else if (storageOpen) StorageScreen(
                 vol = vols.firstOrNull(), stats = stats, big = big,
                 onBack = { storageOpen = false },
                 onCategory = ::openCategory,
                 onOpen = { openAny(it.file) },
                 onMore = { detail = it },
+                onClean = { cleanOpen = true },
             ) else HomeScreen(
                 vols = vols, stats = stats,
                 onSearch = { tab = Tab.SEARCH },
@@ -528,6 +579,7 @@ private fun App(
                 netCount = prefs.nets.size,
                 onNet = { netOpen = true },
                 onShare = { shareOpen = true },
+                tagNames = prefs.tagNames,
                 tagCounts = TAG_NAMES.indices.map { prefs.pathsWith(it).size },
                 onTag = ::openTag,
                 onFile = { openAny(it) },
@@ -544,7 +596,7 @@ private fun App(
             ) else BrowserScreen(
                 tagDots = { path -> prefs.tags[path].orEmpty().sorted().map { TagColors[it] } },
                 onDual = if (category == null && !favOpen && tagOpen == null) ({ selected = emptySet(); clip = null; dual = true }) else null,
-                title = if (tagOpen != null) TAG_NAMES[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
+                title = if (tagOpen != null) prefs.tagNames[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
                 crumbs = if (category != null || favOpen || tagOpen != null) emptyList() else crumbs(dir, vols),
                 emptyText = if (tagOpen != null) "Bu etikette öğe yok" to "Bir öğenin ⋮ panelinden etiket ekleyebilirsin." else if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
                 state = dirState,
@@ -580,7 +632,7 @@ private fun App(
                 inside = inside, onInside = { inside = it }, status = contentStatus,
             )
             Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true }, onTags = { tagsSheet = true })
         }
     }
 
@@ -684,6 +736,10 @@ private fun App(
         },
     )) { appMenu = null }
 
+    OptionSheet(tagsSheet, "Etiket adları", prefs.tagNames.mapIndexed { i, n ->
+        SheetOption(n, "Adını değiştir", false) { tagsSheet = false; dialog = Dlg.RenameTag(i) }
+    }) { tagsSheet = false }
+
     val tm = trashMenu
     OptionSheet(tm != null, tm?.name ?: "", listOf(
         SheetOption("Geri yükle", "Eski konumuna döner", false) {
@@ -699,12 +755,21 @@ private fun App(
         typeLabel = d?.let { if (it.isDir) "Klasör" else "${it.ext} dosyası" } ?: "",
         facts = d?.let { e ->
             listOf(
-                if (e.isDir) "İçerik" to "${e.childCount} öğe" else "Boyut" to sizeText(e.size),
-                "Değiştirilme" to dateText(e.modified),
-                "Konum" to crumbs(e.file.parentFile ?: e.file, vols).joinToString(" › ") { it.label },
-                "Tam yol" to e.file.path,
+                if (e.isDir) Fact("İçerik", "${e.childCount} öğe") else Fact("Boyut", sizeText(e.size)),
+                Fact("Değiştirilme", dateText(e.modified)),
+            ) + extraFacts + listOf(
+                Fact("Konum", crumbs(e.file.parentFile ?: e.file, vols).joinToString(" › ") { it.label }),
+                Fact("Tam yol", e.file.path),
+            ) + if (e.isDir) emptyList() else listOf(
+                sha?.takeIf { it.first == e.file.path }?.let { (_, h) ->
+                    Fact("SHA-256", h.chunked(16).joinToString("\n")) { copyText(ctx, h); say("SHA-256 kopyalandı") }
+                } ?: Fact("SHA-256", "Hesapla") {
+                    val f = e.file
+                    runJob("SHA-256 hesaplanıyor") { prog -> val h = Props.sha256(f, prog); sha = f.path to h }
+                },
             )
         } ?: emptyList(),
+        tagNames = prefs.tagNames,
         fav = d != null && d.file.path in prefs.favorites,
         tags = d?.let { prefs.tags[it.file.path] }.orEmpty(),
         onTag = { id -> d?.let { prefs.toggleTag(it.file.path, id) } },
@@ -752,6 +817,16 @@ private fun App(
         }
         Dlg.NewText -> AppDialog(title = "Yeni metin dosyası", input = "Yeni not.txt", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
             try { val f = TextFiles.create(dir, name); dialog = null; refresh++; viewer = f; gallery = emptyList() } catch (e: Exception) { say(e.message ?: "Dosya oluşturulamadı") }
+        }
+        is Dlg.RenameTag -> AppDialog(title = "Etiket adı", input = prefs.tagNames[g.id], confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
+            prefs.renameTag(g.id, name); dialog = null
+        }
+        is Dlg.DeleteEmpty -> AppDialog(
+            title = "${g.dirs.size} boş klasör silinsin mi?", body = "Bu klasörlerde hiç dosya yok. Silinenler çöp kutusuna gitmez.",
+            confirm = "Sil", danger = true, onDismiss = { dialog = null },
+        ) {
+            dialog = null
+            runJob("Boş klasörler siliniyor") { val n = Clean.deleteEmpty(g.dirs); say("$n boş klasör silindi"); cleanRescan++ }
         }
         is Dlg.Purge -> AppDialog(
             title = "${g.items[0].name} kalıcı olarak silinsin mi?", body = "Bu işlem geri alınamaz.",
@@ -866,6 +941,10 @@ private fun App(
     }
 }
 
+private fun copyText(ctx: Context, text: String) {
+    ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Raf", text))
+}
+
 /** Klasörü ana ekrana kısayol olarak ekler; sonucu anlatan mesajı döndürür. */
 private fun pinShortcut(ctx: Context, dir: File): String {
     val sm = ctx.getSystemService(ShortcutManager::class.java)
@@ -890,6 +969,8 @@ private sealed class Dlg {
     data class Rename(val file: File) : Dlg()
     data object NewFolder : Dlg()
     data object NewText : Dlg()
+    data class RenameTag(val id: Int) : Dlg()
+    data class DeleteEmpty(val dirs: List<File>) : Dlg()
     data class BatchRename(val files: List<File>) : Dlg()
     data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()
