@@ -13,6 +13,9 @@ class Prefs(ctx: Context) {
     var sort by mutableStateOf(runCatching { Sort.valueOf(sp.getString("sort", null) ?: "") }.getOrDefault(Sort.NAME)); private set
     var showHidden by mutableStateOf(sp.getBoolean("hidden", false)); private set
 
+    var askDelete by mutableStateOf(sp.getBoolean("askDel", true)); private set
+    fun updateAskDelete(v: Boolean) { askDelete = v; sp.edit().putBoolean("askDel", v).apply() }
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

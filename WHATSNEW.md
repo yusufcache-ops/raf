@@ -1,5 +1,6 @@
-- Claude Design teması: koyu cam görünüm, lila vurgu, yeni yazı tipleri ve uygulama ikonu
-- Ana sayfa: depolama özeti, SD kart/USB, kategoriler ve son dosyalar
-- Dosya gezgini: klasörlerde gezinme, yol çubuğu, sıralama (ad, tarih, boyut), liste/ızgara görünümü
-- Dosyalar dokununca uygun uygulamayla açılır
-- Ayarlar: varsayılan görünüm, sıralama, gizli dosyalar ve güncelleme
+- Seçim: "Seç" düğmesi ya da basılı tutarak çoklu seçim, "Tümü"
+- Kopyala ve taşı: hedef klasöre gidip "Yapıştır"; aynı adda öğe varsa ikisini de tut, değiştir ya da atla
+- Sil: öğeler çöp kutusuna taşınır, "Geri al" ile geri gelir; isteğe bağlı onay (Ayarlar)
+- Dosya detayı paneli (⋮): bilgiler, aç, birlikte aç, paylaş, yeniden adlandır, sil
+- ZIP olarak sıkıştırma ve ZIP'i çıkarma
+- Yeni klasör düğmesi, işlem ilerleme kartı

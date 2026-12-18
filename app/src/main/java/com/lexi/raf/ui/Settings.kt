@@ -55,6 +55,8 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, onSort: () -> Unit, onInst
         SectionTitle("Dosyalar")
         Group {
             Switch("Gizli dosyaları göster", "Adı nokta ile başlayan öğeler", prefs.showHidden) { prefs.updateHidden(!prefs.showHidden) }
+            Divider()
+            Switch("Silmeden önce sor", "Çöp kutusuna taşımadan önce onay ister", prefs.askDelete) { prefs.updateAskDelete(!prefs.askDelete) }
         }
 
         SectionTitle("Uygulama")

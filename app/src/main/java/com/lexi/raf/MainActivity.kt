@@ -1,6 +1,25 @@
 package com.lexi.raf
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.lexi.raf.data.Clash
+import com.lexi.raf.data.Entry
+import com.lexi.raf.data.Ops
+import com.lexi.raf.data.Trash
+import com.lexi.raf.data.dateText
+import com.lexi.raf.ui.ActionBar
+import com.lexi.raf.ui.AppDialog
+import com.lexi.raf.ui.BarAction
+import com.lexi.raf.ui.DetailActions
+import com.lexi.raf.ui.DetailSheet
+import com.lexi.raf.ui.Fab
+import com.lexi.raf.ui.Ic
+import com.lexi.raf.ui.JobCard
+import com.lexi.raf.ui.PasteBar
+import com.lexi.raf.ui.ToastMsg
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -91,47 +110,121 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
     var vols by remember { mutableStateOf<List<Volume>>(emptyList()) }
     var stats by remember { mutableStateOf<MediaStats?>(null) }
     var dirState by remember { mutableStateOf<DirState>(DirState.Loading) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<ToastMsg?>(null) }
     var sortSheet by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf(Updater.state) }
     var dismissedCode by rememberSaveable { mutableIntStateOf(0) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var clip by remember { mutableStateOf<Clip?>(null) }
+    var detail by remember { mutableStateOf<Entry?>(null) }
+    var dialog by remember { mutableStateOf<Dlg?>(null) }
+    var clashAsk by remember { mutableStateOf<Pair<Clip, File>?>(null) }
+    var jobText by remember { mutableStateOf<String?>(null) }
+    var jobProgress by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(Unit) {
         val l: (UpdateState) -> Unit = { update = it }
         Updater.listeners += l
         onDispose { Updater.listeners -= l }
     }
-    LaunchedEffect(resumeTick) {
+    LaunchedEffect(resumeTick, refresh) {
         vols = withContext(Dispatchers.IO) { volumes(ctx) }
         stats = withContext(Dispatchers.IO) { mediaStats(ctx) }
     }
-    LaunchedEffect(toast) { if (toast != null) { delay(2500); toast = null } }
+    LaunchedEffect(toast) { if (toast != null) { delay(if (toast?.undo != null) 5000 else 2500); toast = null } }
 
     val internalRoot = vols.firstOrNull()?.root ?: Environment.getExternalStorageDirectory()
     val dir = dirPath?.let(::File) ?: internalRoot
-    val volRoot = vols.firstOrNull { dir.path == it.root.path || dir.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
+    fun volRootOf(f: File) = vols.firstOrNull { f.path == it.root.path || f.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
+    val volRoot = volRootOf(dir)
 
-    LaunchedEffect(dir.path, prefs.showHidden, prefs.sort, resumeTick, tab) {
+    LaunchedEffect(dir.path, prefs.showHidden, prefs.sort, resumeTick, refresh, tab) {
         if (tab != Tab.FILES) return@LaunchedEffect
         if (dirState !is DirState.Ready) dirState = DirState.Loading
         val items = withContext(Dispatchers.IO) { listDir(dir, prefs.showHidden, prefs.sort) }
         dirState = if (items == null) DirState.Denied else DirState.Ready(items)
     }
 
-    fun openDir(f: File) { dirState = DirState.Loading; dirPath = f.path; tab = Tab.FILES }
+    fun say(text: String, undo: (() -> Unit)? = null) { toast = ToastMsg(text, undo) }
+    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); dirPath = f.path; tab = Tab.FILES }
+
+    /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
+    fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
+        if (jobText != null) { say("Önce süren işlemin bitmesini bekle"); return }
+        jobText = label; jobProgress = 0f
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { block { p -> jobProgress = p } }
+            } catch (e: Exception) {
+                say(e.message ?: "İşlem tamamlanamadı")
+            } finally {
+                jobText = null; refresh++
+            }
+        }
+    }
+
+    fun deleteNow(files: List<File>) {
+        selected = emptySet(); detail = null
+        runJob("Çöpe taşınıyor") {
+            val undo = files.groupBy { volRootOf(it) }.map { (root, fs) -> root to Trash.move(fs, root) }
+            val n = files.size
+            say(if (n == 1) "${files[0].name} çöpe taşındı" else "$n öğe çöpe taşındı") {
+                toast = null
+                runJob("Geri yükleniyor") { undo.forEach { (root, ids) -> Trash.restore(ids, root) } }
+            }
+        }
+    }
+    fun askDelete(files: List<File>) {
+        if (files.isEmpty()) return
+        if (prefs.askDelete) dialog = Dlg.Delete(files) else deleteNow(files)
+    }
+
+    fun paste(c: Clip, dest: File, clash: Clash) {
+        clip = null; clashAsk = null
+        runJob(if (c.move) "Taşınıyor" else "Kopyalanıyor") { prog ->
+            val n = Ops.transfer(c.files, dest, c.move, clash, prog)
+            say("$n öğe ${if (c.move) "taşındı" else "kopyalandı"}")
+        }
+    }
+    fun startPaste() {
+        val c = clip ?: return
+        if (Ops.clashes(c.files, dir).isNotEmpty()) clashAsk = c to dir else paste(c, dir, Clash.KEEP_BOTH)
+    }
+
+    fun zipOrUnzip(files: List<File>) {
+        selected = emptySet(); detail = null
+        val single = files.singleOrNull()
+        if (single != null && single.isFile && single.extension.equals("zip", true)) {
+            runJob("Çıkarılıyor") { prog -> val d = Ops.unzip(single, prog); say("${d.name} klasörüne çıkarıldı") }
+        } else {
+            val parent = files.first().parentFile ?: dir
+            val name = Ops.uniqueName(parent, (single?.let { if (it.isDirectory) it.name else it.nameWithoutExtension } ?: "Arşiv") + ".zip")
+            runJob("Sıkıştırılıyor") { prog -> Ops.zip(files, File(parent, name), prog); say("$name oluşturuldu") }
+        }
+    }
+
     fun goBack() {
         when {
+            detail != null -> detail = null
+            clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
+            selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty()) { goBack() }
+
+    val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
+    val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
+    fun toggle(e: Entry) { selected = if (e.file.path in selected) selected - e.file.path else selected + e.file.path }
 
     Crossfade(tab, label = "sekme") { t ->
         when (t) {
@@ -142,12 +235,12 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onCategory = { c ->
                     val f = File(internalRoot, c.folder)
                     when {
-                        c == Category.ARCHIVES -> toast = "Arşiv listesi yakında geliyor"
+                        c == Category.ARCHIVES -> say("Arşiv listesi yakında geliyor")
                         f.isDirectory -> openDir(f)
-                        else -> toast = "${c.label} klasörü bulunamadı"
+                        else -> say("${c.label} klasörü bulunamadı")
                     }
                 },
-                onFile = { openFile(ctx, it)?.let { msg -> toast = msg } },
+                onFile = { openFile(ctx, it)?.let(::say) },
             )
             Tab.FILES -> BrowserScreen(
                 title = if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
@@ -159,21 +252,98 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onCrumb = { openDir(it.dir) },
                 onSort = { sortSheet = true },
                 onToggleView = { prefs.updateGrid(!prefs.grid) },
-                onOpen = { e -> if (e.isDir) openDir(e.file) else openFile(ctx, e.file)?.let { msg -> toast = msg } },
+                onOpen = { e ->
+                    when {
+                        selected.isNotEmpty() -> toggle(e)
+                        e.isDir -> openDir(e.file)
+                        else -> openFile(ctx, e.file)?.let(::say)
+                    }
+                },
                 onAllow = onAllow,
+                selected = selected,
+                onLong = { toggle(it) },
+                onMore = { detail = it },
+                onStartSelect = { readyItems.firstOrNull()?.let { selected = emptySet(); toggle(it) } },
+                onEndSelect = { selected = emptySet() },
+                onSelectAll = { selected = if (selected.size == readyItems.size) emptySet() else readyItems.map { it.file.path }.toSet() },
             )
             Tab.SEARCH -> SearchScreen()
             Tab.SETTINGS -> SettingsScreen(prefs, update, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) })
         }
     }
 
-    NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
+    val c = clip
+    when {
+        tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
+            BarAction("Kopyala", Ic.copy) { clip = Clip(selectedFiles(), false); selected = emptySet(); say("Hedef klasöre gidip yapıştır") },
+            BarAction("Taşı", Ic.move) { clip = Clip(selectedFiles(), true); selected = emptySet(); say("Hedef klasöre gidip taşı") },
+            BarAction("Paylaş", Ic.share) { shareFiles(ctx, selectedFiles())?.let(::say) },
+            BarAction("Sıkıştır", Ic.zip) { zipOrUnzip(selectedFiles()) },
+            BarAction("Sil", Ic.trash, danger = true) { askDelete(selectedFiles()) },
+        ))
+        tab == Tab.FILES && c != null -> PasteBar(
+            text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
+            confirm = if (c.move) "Buraya taşı" else "Yapıştır",
+            onCancel = { clip = null },
+            onPaste = ::startPaste,
+        )
+        else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
+    }
+
+    if (tab == Tab.FILES && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
+
+    JobCard(jobText, jobProgress)
+    Toast(toast) { toast?.undo?.invoke() }
 
     OptionSheet(sortSheet, "Sırala", Sort.entries.map { s ->
         SheetOption(s.label, s.sub, prefs.sort == s) { prefs.updateSort(s); sortSheet = false }
     }) { sortSheet = false }
 
-    Toast(toast)
+    val ca = clashAsk
+    OptionSheet(ca != null, "Aynı adda öğe var", listOf(
+        SheetOption("İkisini de tut", "Yeni gelen (2) ekiyle kaydedilir", false) { ca?.let { paste(it.first, it.second, Clash.KEEP_BOTH) } },
+        SheetOption("Değiştir", "Hedefteki öğenin üzerine yazılır", false) { ca?.let { paste(it.first, it.second, Clash.REPLACE) } },
+        SheetOption("Atla", "Çakışan öğeler olduğu yerde kalır", false) { ca?.let { paste(it.first, it.second, Clash.SKIP) } },
+    )) { clashAsk = null }
+
+    val d = detail
+    DetailSheet(
+        entry = d,
+        typeLabel = d?.let { if (it.isDir) "Klasör" else "${it.ext} dosyası" } ?: "",
+        facts = d?.let { e ->
+            listOf(
+                if (e.isDir) "İçerik" to "${e.childCount} öğe" else "Boyut" to sizeText(e.size),
+                "Değiştirilme" to dateText(e.modified),
+                "Konum" to crumbs(e.file.parentFile ?: e.file, vols).joinToString(" › ") { it.label },
+                "Tam yol" to e.file.path,
+            )
+        } ?: emptyList(),
+        actions = DetailActions(
+            open = { d?.let { e -> detail = null; if (e.isDir) openDir(e.file) else openFile(ctx, e.file)?.let(::say) } },
+            openWith = { d?.let { e -> openFile(ctx, e.file, chooser = true)?.let(::say) } },
+            zip = { d?.let { zipOrUnzip(listOf(it.file)) } },
+            share = { d?.let { shareFiles(ctx, listOf(it.file))?.let(::say) } },
+            rename = { d?.let { dialog = Dlg.Rename(it.file) } },
+            delete = { d?.let { askDelete(listOf(it.file)) } },
+        ),
+        onClose = { detail = null },
+    )
+
+    when (val g = dialog) {
+        is Dlg.Delete -> AppDialog(
+            title = if (g.files.size == 1) "${g.files[0].name} silinsin mi?" else "${g.files.size} öğe silinsin mi?",
+            body = "Çöp kutusuna taşınır, istersen geri alabilirsin.",
+            confirm = "Sil", danger = true, onDismiss = { dialog = null },
+        ) { dialog = null; deleteNow(g.files) }
+        is Dlg.Rename -> AppDialog(title = "Yeniden adlandır", input = g.file.name, confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
+            if (name.trim() == g.file.name) { dialog = null; return@AppDialog }
+            try { Ops.rename(g.file, name); dialog = null; detail = null; refresh++ } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
+        }
+        Dlg.NewFolder -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
+            try { Ops.mkdir(dir, name); dialog = null; refresh++ } catch (e: Exception) { say(e.message ?: "Klasör oluşturulamadı") }
+        }
+        null -> {}
+    }
 
     val u = update
     if (u is UpdateState.Available && u.info.code != dismissedCode) {
@@ -181,18 +351,44 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     }
 }
 
+/** Kopyalanmak ya da taşınmak üzere bekleyen öğeler. */
+private data class Clip(val files: List<File>, val move: Boolean)
+
+private sealed class Dlg {
+    data class Delete(val files: List<File>) : Dlg()
+    data class Rename(val file: File) : Dlg()
+    data object NewFolder : Dlg()
+}
+
+private fun uriOf(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+private fun mimeOf(f: File): String = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
+
 /** Dosyayı uygun uygulamayla açar; açamazsa kullanıcıya gösterilecek mesajı döndürür. */
-private fun openFile(ctx: Context, f: File): String? {
-    val ext = f.name.substringAfterLast('.', "").lowercase()
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+private fun openFile(ctx: Context, f: File, chooser: Boolean = false): String? = try {
+    val i = Intent(Intent.ACTION_VIEW).setDataAndType(uriOf(ctx, f), mimeOf(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    ctx.startActivity(if (chooser) Intent.createChooser(i, "Birlikte aç").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else i)
+    null
+} catch (_: ActivityNotFoundException) {
+    "Bu dosyayı açacak uygulama yok"
+} catch (_: Exception) {
+    "Dosya açılamadı"
+}
+
+/** Dosyaları paylaşır (klasörler paylaşılamaz). */
+private fun shareFiles(ctx: Context, files: List<File>): String? {
+    val only = files.filter { it.isFile }
+    if (only.isEmpty()) return "Klasörler paylaşılamaz"
     return try {
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
-        null
-    } catch (_: ActivityNotFoundException) {
-        "Bu dosyayı açacak uygulama yok"
+        val uris = ArrayList(only.map { uriOf(ctx, it) })
+        val mimes = only.map(::mimeOf).distinct()
+        val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        i.type = if (mimes.size == 1) mimes[0] else "*/*"
+        i.clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(i, "Paylaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (only.size < files.size) "Klasörler paylaşıma eklenmedi" else null
     } catch (_: Exception) {
-        "Dosya açılamadı"
+        "Paylaşılamadı"
     }
 }

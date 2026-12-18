@@ -6,6 +6,23 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -67,18 +84,50 @@ fun ItemBadge(isDir: Boolean, ext: String, size: Dp = 44.dp) {
     }
 }
 
-/** Liste satırı: rozet, ad ve alt satır. */
+/** Basılı tutmayı da destekleyen dokunma alanı. */
+fun Modifier.tapLong(radius: Dp, onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = this.clip(RoundedCornerShape(radius)).then(
+    composed {
+        val src = remember { MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        this.scale(if (pressed) 0.97f else 1f).combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = onClick)
+    }
+)
+
+/** Seçim dairesi. */
 @Composable
-fun ItemRow(isDir: Boolean, ext: String, title: String, meta: String, onClick: () -> Unit) {
+fun CheckDot(on: Boolean) {
+    Box(
+        Modifier.size(24.dp).background(if (on) C.accent else Color.Transparent, RoundedCornerShape(12.dp))
+            .border(2.dp, if (on) C.accent else Color(0x66FFFFFF), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) { if (on) Glyph(Ic.check, C.onAccent, size = 16.dp, stroke = 2.6f) }
+}
+
+/** Liste satırı: rozet, ad ve alt satır; seçim modunda daire, değilse "⋮" düğmesi. */
+@Composable
+fun ItemRow(
+    isDir: Boolean, ext: String, title: String, meta: String,
+    selecting: Boolean = false, selected: Boolean = false,
+    onLong: (() -> Unit)? = null, onMore: (() -> Unit)? = null, onClick: () -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(18.dp, onClick).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().background(if (selected) C.accentSoft else Color.Transparent, RoundedCornerShape(18.dp)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ItemBadge(isDir, ext)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(meta, style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.weight(1f).heightIn(min = 60.dp).tapLong(18.dp, onLong, onClick).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ItemBadge(isDir, ext)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = T.bodyM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selecting) CheckDot(selected)
+        }
+        if (!selecting && onMore != null) {
+            Box(Modifier.size(44.dp).tap(22.dp, onMore), contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
         }
     }
 }
@@ -150,14 +199,133 @@ fun OptionSheet(visible: Boolean, title: String, options: List<SheetOption>, onC
     }
 }
 
-/** Kısa bilgi kutusu (alt kısımda). */
+/** Kısa bilgi kutusu (alt kısımda), isteğe bağlı "Geri al" düğmesiyle. */
+data class ToastMsg(val text: String, val undo: (() -> Unit)? = null, val id: Long = System.nanoTime())
+
 @Composable
-fun Toast(text: String?) {
+fun Toast(msg: ToastMsg?, onUndo: () -> Unit) {
+    var last by remember { mutableStateOf(msg) }
+    if (msg != null) last = msg
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(text != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).glass(18.dp, fill = C.toast).padding(horizontal = 18.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-                Text(text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13))
+        AnimatedVisibility(msg != null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).glass(18.dp, fill = C.toast).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(last?.text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+                if (last?.undo != null) {
+                    Box(Modifier.heightIn(min = 44.dp).tap(14.dp, onUndo).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text("Geri al", style = T.bodyM.copy(color = C.accent, fontWeight = FontWeight.SemiBold))
+                    }
+                }
             }
+        }
+    }
+}
+
+/** Süren işlemin ilerleme kartı. */
+@Composable
+fun JobCard(text: String?, progress: Float) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp), contentAlignment = Alignment.BottomCenter) {
+        AnimatedVisibility(text != null, enter = fadeIn(), exit = fadeOut()) {
+            Column(Modifier.fillMaxWidth().glass(18.dp, fill = C.toast).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row {
+                    Text(text ?: "", style = T.body.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f))
+                    Text("%${(progress * 100).toInt()}", style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
+                }
+                Bar(listOf(progress to C.accent), 4)
+            }
+        }
+    }
+}
+
+/** Ortada açılan onay ya da ad girme penceresi. */
+@Composable
+fun AppDialog(
+    title: String, body: String? = null, input: String? = null,
+    confirm: String, danger: Boolean = false, onDismiss: () -> Unit, onOk: (String) -> Unit,
+) {
+    var value by remember { mutableStateOf(TextFieldValue(input ?: "", TextRange(0, (input ?: "").substringBeforeLast('.', input ?: "").length))) }
+    val focus = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().glass(28.dp, fill = C.dialog, line = Color(0x24FFFFFF)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, style = T.h2.copy(fontSize = T.h2.fontSize * 19 / 16))
+            if (body != null) Text(body, style = T.body.copy(fontSize = T.small.fontSize * 14 / 13, color = C.muted, lineHeight = T.body.fontSize * 1.45f))
+            if (input != null) {
+                Box(Modifier.fillMaxWidth().height(52.dp).glass(16.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                    BasicTextField(
+                        value, { value = it }, singleLine = true,
+                        textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
+                        cursorBrush = SolidColor(C.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onOk(value.text) }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    )
+                }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+            }
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(50.dp).glass(16.dp).tap(16.dp, onDismiss), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM) }
+                Box(
+                    Modifier.weight(1f).height(50.dp).background(if (danger) C.danger else C.accent, RoundedCornerShape(16.dp)).tap(16.dp) { onOk(value.text) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(confirm, style = T.bodyM.copy(color = if (danger) Color(0xFF2A0E0E) else C.onAccent, fontWeight = FontWeight.SemiBold)) }
+            }
+        }
+    }
+}
+
+/** Alt çubuk yerine gelen işlem çubuğu (seçim ya da yapıştırma). */
+data class BarAction(val label: String, val d: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+@Composable
+fun ActionBar(actions: List<BarAction>) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.fillMaxWidth().height(68.dp).glass(26.dp, fill = Color(0xC7141120))
+                .clickable(remember { MutableInteractionSource() }, null) {}.padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            actions.forEach { a ->
+                val col = if (a.danger) C.danger else C.text
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().tap(20.dp, a.onClick),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                ) {
+                    Glyph(a.d, col)
+                    Text(a.label, style = T.tiny.copy(color = col, fontWeight = FontWeight.Medium), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Kopyala/taşı sonrası: hedef klasöre gidip yapıştırma çubuğu. */
+@Composable
+fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () -> Unit) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.fillMaxWidth().height(68.dp).glass(26.dp, fill = Color(0xC7141120))
+                .clickable(remember { MutableInteractionSource() }, null) {}.padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(text, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), modifier = Modifier.weight(1f), maxLines = 2)
+            Box(Modifier.height(48.dp).tap(16.dp, onCancel).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM.copy(color = C.soft)) }
+            Box(Modifier.height(56.dp).background(C.accent, RoundedCornerShape(20.dp)).tap(20.dp, onPaste).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Text(confirm, style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold))
+            }
+        }
+    }
+}
+
+/** Sağ altta "yeni klasör" düğmesi. */
+@Composable
+fun Fab(onClick: () -> Unit) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(end = 20.dp, bottom = 104.dp), contentAlignment = Alignment.BottomEnd) {
+        Box(Modifier.size(56.dp).shadow(16.dp, RoundedCornerShape(20.dp)).background(C.accent, RoundedCornerShape(20.dp)).tap(20.dp, onClick), contentAlignment = Alignment.Center) {
+            Glyph("M12 5v14M5 12h14", C.onAccent, stroke = 2.2f)
         }
     }
 }

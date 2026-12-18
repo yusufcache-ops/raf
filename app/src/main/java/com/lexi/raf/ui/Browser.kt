@@ -28,7 +28,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
 import com.lexi.raf.data.Crumb
 import com.lexi.raf.data.Entry
@@ -56,9 +58,34 @@ fun BrowserScreen(
     onToggleView: () -> Unit,
     onOpen: (Entry) -> Unit,
     onAllow: () -> Unit,
+    selected: Set<String>,
+    onLong: (Entry) -> Unit,
+    onMore: (Entry) -> Unit,
+    onStartSelect: () -> Unit,
+    onEndSelect: () -> Unit,
+    onSelectAll: () -> Unit,
 ) {
+    val selecting = selected.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, onBack)
+        if (selecting) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RoundButton(Ic.close, onEndSelect)
+                Text("${selected.size} seçildi", style = T.h1s, modifier = Modifier.weight(1f))
+                Box(Modifier.height(44.dp).tap(22.dp, onSelectAll).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text("Tümü", style = T.bodyM.copy(color = C.accent, fontWeight = FontWeight.SemiBold, fontSize = T.small.fontSize * 14 / 13))
+                }
+            }
+        } else TopBar(title, onBack) {
+            if (state is DirState.Ready && state.items.isNotEmpty()) {
+                Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp, onStartSelect).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text("Seç", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+                }
+            }
+        }
 
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             val crumbState = rememberLazyListState()
@@ -90,11 +117,19 @@ fun BrowserScreen(
                 state.items.isEmpty() -> EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")
                 grid -> LazyVerticalGrid(GridCells.Fixed(2), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.items, key = { it.file.path }) { e ->
+                        val on = e.file.path in selected
                         Column(
-                            Modifier.fillMaxWidth().heightIn(min = 128.dp).glass(20.dp).tap(20.dp) { onOpen(e) }.padding(14.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 128.dp)
+                                .glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) C.accent else C.glassLine)
+                                .tapLong(20.dp, { onLong(e) }) { onOpen(e) }.padding(14.dp),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            ItemBadge(e.isDir, e.ext)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ItemBadge(e.isDir, e.ext)
+                                Box(Modifier.weight(1f))
+                                if (selecting) CheckDot(on)
+                                else Box(Modifier.size(44.dp).tap(22.dp) { onMore(e) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
+                            }
                             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(e.name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(e.gridMeta(), style = T.tiny)
@@ -104,7 +139,10 @@ fun BrowserScreen(
                 }
                 else -> LazyColumn(contentPadding = pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(state.items, key = { it.file.path }) { e ->
-                        ItemRow(e.isDir, e.ext, e.name, e.meta()) { onOpen(e) }
+                        ItemRow(
+                            e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
+                            onLong = { onLong(e) }, onMore = { onMore(e) },
+                        ) { onOpen(e) }
                     }
                 }
             }

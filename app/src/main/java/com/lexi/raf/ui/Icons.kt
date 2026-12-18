@@ -31,6 +31,15 @@ object Ic {
     const val videos = "M4 6h11v12H4zM15 10l5-3v10l-5-3"
     const val music = "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
     const val downloads = "M12 4v11M7 11l5 5 5-5M5 20h14"
+    const val more = "M12 6h.01M12 12h.01M12 18h.01"
+    const val close = "M6 6l12 12M18 6L6 18"
+    const val copy = "M9 9h10v11H9zM5 15V4h10"
+    const val move = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 13h6M13.5 10.5L16 13l-2.5 2.5"
+    const val share = "M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"
+    const val zip = "M4 5h16v4H4zM6 9v10h12V9M10 13h4"
+    const val trash = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"
+    const val rename = "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"
+    const val openWith = "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
     const val archives = "M4 5h16v4H4zM6 9v10h12V9M10 13h4"
 
     private val cache = HashMap<String, ImageVector>()
