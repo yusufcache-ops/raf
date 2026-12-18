@@ -91,6 +91,18 @@ class FtpFs(c: NetConn) : RemoteFs {
         if (!ftp.completePendingCommand()) fail("Aktarım tamamlanamadı")
     }
 
+    @Synchronized override fun delete(path: String, isDir: Boolean) {
+        if (isDir) {
+            list(path).forEach { delete(joinPath(path, it.name), it.isDir) }
+            ftp.changeWorkingDirectory("/")
+            if (!ftp.removeDirectory(abs(path))) fail("Klasör silinemedi")
+        } else if (!ftp.deleteFile(abs(path))) fail("Dosya silinemedi")
+    }
+
+    @Synchronized override fun rename(from: String, to: String) {
+        if (!ftp.rename(abs(from), abs(to))) fail("Yeniden adlandırılamadı")
+    }
+
     @Synchronized override fun close() {
         runCatching { if (ftp.isConnected) ftp.logout() }
         runCatching { ftp.disconnect() }
@@ -143,6 +155,14 @@ class SmbFs(c: NetConn) : RemoteFs {
         share.openFile(win(path), EnumSet.of(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_CREATE, null).use { f ->
             f.outputStream.use(block)
         }
+    }
+
+    override fun delete(path: String, isDir: Boolean) {
+        if (isDir) share.rmdir(win(path), true) else share.rm(win(path))
+    }
+
+    override fun rename(from: String, to: String) {
+        share.open(win(from), EnumSet.of(AccessMask.DELETE, AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { it.rename(win(to)) }
     }
 
     override fun close() {

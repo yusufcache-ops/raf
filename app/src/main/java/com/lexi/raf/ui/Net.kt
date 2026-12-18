@@ -177,6 +177,9 @@ fun RemoteScreen(
     onDownload: (dirPath: String, entries: List<RemoteEntry>) -> Unit,
     onUpload: (dirPath: String) -> Unit,
     onCancelClip: () -> Unit,
+    onDelete: (dirPath: String, entries: List<RemoteEntry>) -> Unit,
+    onRename: (dirPath: String, entry: RemoteEntry) -> Unit,
+    onMkdir: (dirPath: String) -> Unit,
     backEnabled: Boolean,
 ) {
     var path by rememberSaveable(conn.id) { mutableStateOf<String?>(null) }
@@ -247,8 +250,10 @@ fun RemoteScreen(
     when {
         selected.isNotEmpty() -> ActionBar(listOf(
             BarAction("İndir", Ic.downloads) { val picked = items.filter { it.name in selected }; selected = emptySet(); onDownload(cur, picked) },
-            BarAction("Vazgeç", Ic.close) { selected = emptySet() },
-        ))
+            BarAction("Yeniden adlandır", Ic.rename) { items.singleOrNull { it.name in selected }?.let { selected = emptySet(); onRename(cur, it) } },
+            BarAction("Sil", Ic.trash, danger = true) { val picked = items.filter { it.name in selected }; selected = emptySet(); onDelete(cur, picked) },
+        ).filter { it.label != "Yeniden adlandır" || selected.size == 1 })
         clipCount > 0 && state is RemoteState.Ready -> PasteBar("$clipCount öğe yüklenecek", "Buraya yükle", onCancelClip) { onUpload(cur) }
+        state is RemoteState.Ready -> Fab { onMkdir(cur) }
     }
 }

@@ -2,7 +2,15 @@ package com.lexi.raf.ui
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.pdf.PdfRenderer
 import android.media.MediaPlayer
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.thread
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.VideoView
@@ -68,7 +76,7 @@ fun ViewerScreen(file: File, onBack: () -> Unit, onShare: () -> Unit, onOpenWith
     val kind = previewKind(file.name)
     var failed by remember(file) { mutableStateOf(false) }
     val typeLabel = when (kind) {
-        PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; null -> "Dosya"
+        PreviewKind.IMAGE -> "Görsel"; PreviewKind.TEXT -> "Metin"; PreviewKind.VIDEO -> "Video"; PreviewKind.AUDIO -> "Ses"; PreviewKind.PDF -> "PDF"; null -> "Dosya"
     }
     Box(Modifier.fillMaxSize().background(C.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -89,6 +97,7 @@ fun ViewerScreen(file: File, onBack: () -> Unit, onShare: () -> Unit, onOpenWith
                     kind == PreviewKind.IMAGE -> ImagePreview(file) { failed = true }
                     kind == PreviewKind.TEXT -> TextPreview(file) { failed = true }
                     kind == PreviewKind.VIDEO -> VideoPreview(file) { failed = true }
+                    kind == PreviewKind.PDF -> PdfPreview(file) { failed = true }
                     else -> AudioPreview(file) { failed = true }
                 }
             }
@@ -173,6 +182,48 @@ private fun TextPreview(file: File, onError: () -> Unit) {
     else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 40.dp)) {
         items(ls) { Text(it.ifEmpty { " " }, style = T.small.copy(color = C.soft, lineHeight = 19.sp)) }
         if (cut) item { Text("Dosyanın yalnızca ilk kısmı gösteriliyor.", style = T.small, modifier = Modifier.padding(top = 16.dp)) }
+    }
+}
+
+/** PDF: sayfalar alt alta, görünen sayfalar sırayla çizilir. */
+@Composable
+private fun PdfPreview(file: File, onError: () -> Unit) {
+    var renderer by remember(file) { mutableStateOf<PdfRenderer?>(null) }
+    val lock = remember(file) { Mutex() }
+    val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }.coerceIn(320, 1600)
+    DisposableEffect(file) {
+        val r = runCatching { PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull()
+        if (r == null) onError() else renderer = r
+        onDispose {
+            renderer = null
+            // Süren bir sayfa çizimi bitince kapat
+            if (r != null) thread { runBlocking { lock.withLock { runCatching { r.close() } } } }
+        }
+    }
+    val r = renderer ?: return
+    val count = remember(r) { r.pageCount }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(count) { i ->
+            var bmp by remember(file, i) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(file, i) {
+                bmp = withContext(Dispatchers.IO) {
+                    lock.withLock {
+                        runCatching {
+                            if (renderer == null) null else r.openPage(i).use { p ->
+                                val h = (widthPx.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
+                                val b = Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888)
+                                b.eraseColor(android.graphics.Color.WHITE)
+                                p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                b.asImageBitmap()
+                            }
+                        }.getOrNull()
+                    }
+                }
+            }
+            val b = bmp
+            if (b == null) Box(Modifier.fillMaxWidth().aspectRatio(0.707f).background(C.glass), contentAlignment = Alignment.Center) { Text("Sayfa ${i + 1} / $count", style = T.small) }
+            else Image(b, contentDescription = "Sayfa ${i + 1}", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
