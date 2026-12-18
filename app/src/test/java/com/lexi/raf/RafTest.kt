@@ -116,7 +116,7 @@ class RafTest {
     @Test fun aramaKatlama() {
         assertTrue(fold("IMG_2041.jpg").contains(fold("img")))
         assertTrue(fold("İstanbul.pdf").contains(fold("ist")))
-        assertTrue(fold("Işık.txt").contains(fold("ISIK")))
+        assertTrue(fold("Işık.txt").contains(fold("IŞIK")))
         assertEquals("50\\%\\_a", likeEscape("50%_a"))
     }
 
