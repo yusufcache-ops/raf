@@ -28,6 +28,9 @@ class Prefs(ctx: Context) {
     fun toggleFavorite(path: String) = saveFavs(if (path in favorites) favorites - path else favorites + path)
     fun moveFavorite(old: String, new: String) { if (old in favorites) saveFavs(favorites - old + new) }
 
+    var askedNotif = sp.getBoolean("askedNotif", false); private set
+    fun markAskedNotif() { askedNotif = true; sp.edit().putBoolean("askedNotif", true).apply() }
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

@@ -1,6 +1,12 @@
 package com.lexi.raf
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.lexi.raf.work.Jobs
 import android.content.ClipData
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,6 +107,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() { super.onStart(); Jobs.appVisible = true }
+    override fun onStop() { Jobs.appVisible = false; super.onStop() }
+
     override fun onResume() {
         super.onResume()
         // İzin Ayarlar'dan verilip geri dönülünce ekran kendiliğinden değişir; klasörler yenilenir
@@ -136,8 +145,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var detail by remember { mutableStateOf<Entry?>(null) }
     var dialog by remember { mutableStateOf<Dlg?>(null) }
     var clashAsk by remember { mutableStateOf<Pair<Clip, File>?>(null) }
-    var jobText by remember { mutableStateOf<String?>(null) }
-    var jobProgress by remember { mutableFloatStateOf(0f) }
+    val notifAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var results by remember { mutableStateOf<List<Entry>?>(null) }
@@ -200,16 +208,13 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     /** Arka planda bir işlem çalıştırır; ilerleme kartını gösterir, bitince listeyi yeniler. */
     fun runJob(label: String, block: suspend ((Float) -> Unit) -> Unit) {
-        if (jobText != null) { say("Önce süren işlemin bitmesini bekle"); return }
-        jobText = label; jobProgress = 0f
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { block { p -> jobProgress = p } }
-            } catch (e: Exception) {
-                say(e.message ?: "İşlem tamamlanamadı")
-            } finally {
-                jobText = null; refresh++
-            }
+        // Bildirim izni bir kez sorulur; verilmezse işler yine arka planda sürer, yalnızca bildirim görünmez
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.askedNotif && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            prefs.markAskedNotif(); notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val ok = Jobs.run(ctx, label, block) { err -> if (err != null) say(err.message ?: "İşlem tamamlanamadı"); refresh++ }
+        if (!ok) say("Önce süren işlemin bitmesini bekle")
+    }
         }
     }
 
@@ -352,7 +357,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     if (tab == Tab.FILES && category == null && !favOpen && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
 
-    JobCard(jobText, jobProgress)
+    JobCard(Jobs.text, Jobs.progress)
     Toast(toast) { toast?.undo?.invoke() }
 
     OptionSheet(sortSheet, "Sırala", Sort.entries.map { s ->

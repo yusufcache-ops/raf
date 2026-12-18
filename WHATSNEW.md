@@ -1,3 +1,2 @@
-- Dahili önizleme: resimler (iki parmakla yakınlaştırma), metin dosyaları, video ve ses uygulama içinde açılır
-- Favoriler: ⋮ panelindeki yıldızla ekle, ana sayfadaki Favoriler'den ulaş
-- Diğer dosya türleri eskisi gibi uygun uygulamayla açılır; "Birlikte aç" her zaman panelde
+- Kopyalama, taşıma, sıkıştırma gibi uzun işler artık arka planda sürer: uygulamadan çıksan ya da ekran kapansa da yarım kalmaz
+- İş sürerken ilerleme bildirimi, bitince "İşlem tamamlandı" bildirimi (ilk uzun işte bildirim izni sorulur)
