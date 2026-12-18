@@ -288,6 +288,7 @@ private fun App(
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var storageOpen by rememberSaveable { mutableStateOf(false) }
     var big by remember { mutableStateOf<List<Entry>?>(null) }
+    var origin by remember { mutableStateOf<NavOrigin?>(null) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
     var tagOpen by rememberSaveable { mutableStateOf<Int?>(null) }
     var shareOpen by rememberSaveable { mutableStateOf(false) }
@@ -416,10 +417,15 @@ private fun App(
     }
 
     fun say(text: String, undo: (() -> Unit)? = null) { toast = ToastMsg(text, undo) }
-    fun openDir(f: File) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = null; dirPath = f.path; tab = Tab.FILES }
-    fun openCategory(c: Category) { dirState = DirState.Loading; selected = emptySet(); favOpen = false; tagOpen = null; category = c; tab = Tab.FILES }
-    fun openFavs() { dirState = DirState.Loading; selected = emptySet(); category = null; tagOpen = null; favOpen = true; tab = Tab.FILES }
-    fun openTag(id: Int) { dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = id; tab = Tab.FILES }
+    fun openDir(f: File) {
+        // Favoriler, kategori, etiket ya da başka bir sekmeden açılan klasörden geri çıkınca oraya dönülür
+        val virtual = tab != Tab.FILES || category != null || favOpen || tagOpen != null
+        origin = if (virtual) NavOrigin(tab, favOpen, category, tagOpen, f.path) else origin
+        dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = null; dirPath = f.path; tab = Tab.FILES
+    }
+    fun openCategory(c: Category) { origin = null; dirState = DirState.Loading; selected = emptySet(); favOpen = false; tagOpen = null; category = c; tab = Tab.FILES }
+    fun openFavs() { origin = null; dirState = DirState.Loading; selected = emptySet(); category = null; tagOpen = null; favOpen = true; tab = Tab.FILES }
+    fun openTag(id: Int) { origin = null; dirState = DirState.Loading; selected = emptySet(); category = null; favOpen = false; tagOpen = id; tab = Tab.FILES }
     // Temizlik: açılınca (ve silmeden sonra) tara
     LaunchedEffect(cleanOpen, cleanRescan, refresh) {
         if (!cleanOpen) return@LaunchedEffect
@@ -584,6 +590,11 @@ private fun App(
             tab == Tab.SETTINGS && appsOpen -> appsOpen = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
             tab == Tab.FILES && (category != null || favOpen || tagOpen != null) -> { category = null; favOpen = false; tagOpen = null; tab = Tab.HOME }
+            tab == Tab.FILES && origin != null && dir.path == origin!!.entry && category == null && !favOpen && tagOpen == null -> {
+                val o = origin!!; origin = null
+                dirState = DirState.Loading; selected = emptySet()
+                favOpen = o.fav; category = o.category; tagOpen = o.tag; tab = o.tab
+            }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
@@ -800,7 +811,7 @@ private fun App(
             onSelect = { n ->
                 when (n) {
                     NavItem.HOME -> tab = Tab.HOME
-                    NavItem.FILES -> if (tab == Tab.FILES || favOpen) openDir(if (tab == Tab.FILES && !favOpen && category == null && tagOpen == null) volRoot else dir) else tab = Tab.FILES
+                    NavItem.FILES -> { if (tab == Tab.FILES || favOpen) openDir(if (tab == Tab.FILES && !favOpen && category == null && tagOpen == null) volRoot else dir) else tab = Tab.FILES; origin = null }
                     NavItem.FAVS -> openFavs()
                     NavItem.SETTINGS -> tab = Tab.SETTINGS
                 }
@@ -1170,6 +1181,9 @@ private fun trashSizeOf(items: List<Trash.Item>?): Long = items.orEmpty().sumOf 
 
 /** Ağdan doğrudan oynatılacak dosya. */
 private data class StreamReq(val conn: NetConn, val path: String, val name: String, val size: Long, val video: Boolean)
+
+/** Klasörün açıldığı yer: geri çıkınca dönülecek görünüm ve açılan klasörün yolu. */
+private data class NavOrigin(val tab: Tab, val fav: Boolean, val category: Category?, val tag: Int?, val entry: String)
 
 /** Kopyalanmak ya da taşınmak üzere bekleyen öğeler. */
 private data class Clip(val files: List<File>, val move: Boolean)

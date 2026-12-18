@@ -1,1 +1,2 @@
-- Belge, arşiv ve diğer dosyalarda başka uygulamaların ikonları yerine yine Raf'ın kendi tür simgeleri görünüyor; resim/video önizlemeleri ve APK ikonları kaldı
+- Favoriler, kategori, etiket ya da aramadan açılan klasörden geri çıkınca artık geldiğin yere dönüyorsun (Dahili depolamaya atmıyor)
+- Belge, arşiv ve diğer dosyalarda yine Raf'ın kendi tür simgeleri; önizleme yalnız resim, video ve APK'da
