@@ -128,6 +128,8 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.C
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
@@ -177,6 +179,14 @@ open class MainActivity : ComponentActivity() {
         if ((this is PickActivity || this is ShareActivity) && incoming == null) { finish(); return }
         val prefs = Prefs(this)
         setContent {
+            // Tema: Açık, Koyu ya da Sistemi izle
+            val sysDark = isSystemInDarkTheme()
+            C.dark = when (prefs.theme) { 1 -> false; 2 -> true; else -> sysDark }
+            LaunchedEffect(C.dark) {
+                val bar = if (C.dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(bar, bar)
+            }
             RafTheme {
                 val haze = remember { HazeState() }
                 CompositionLocalProvider(LocalHaze provides haze) {

@@ -16,6 +16,9 @@ class Prefs(ctx: Context) {
 
     var askDelete by mutableStateOf(sp.getBoolean("askDel", true)); private set
     fun updateAskDelete(v: Boolean) { askDelete = v; sp.edit().putBoolean("askDel", v).apply() }
+    /** 0 Sistemi izle, 1 Açık, 2 Koyu. */
+    var theme by mutableStateOf(sp.getInt("theme", 0)); private set
+    fun updateTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
     var anim by mutableStateOf(sp.getBoolean("anim", true)); private set
     fun updateAnim(v: Boolean) { anim = v; sp.edit().putBoolean("anim", v).apply() }
 

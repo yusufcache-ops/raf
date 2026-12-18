@@ -42,6 +42,15 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
         SectionTitle("Görünüm")
         Group {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tema", style = T.bodyM, modifier = Modifier.weight(1f))
+                Row(Modifier.background(C.fill, RoundedCornerShape(16.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Segment("Açık", prefs.theme == 1) { prefs.updateTheme(1) }
+                    Segment("Koyu", prefs.theme == 2) { prefs.updateTheme(2) }
+                    Segment("Sistem", prefs.theme == 0) { prefs.updateTheme(0) }
+                }
+            }
+            Divider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Varsayılan görünüm", style = T.bodyM, modifier = Modifier.weight(1f))
                 Row(Modifier.background(C.fill, RoundedCornerShape(16.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Segment("Liste", !prefs.grid) { prefs.updateGrid(false) }
@@ -137,7 +146,7 @@ fun Switch(label: String, sub: String, on: Boolean, onClick: () -> Unit) {
             Text(sub, style = T.small)
         }
         Box(Modifier.width(52.dp).height(32.dp).background(if (on) C.accent else C.fillDark, RoundedCornerShape(16.dp)).padding(4.dp)) {
-            Box(Modifier.offset(x = knob).size(24.dp).background(C.onInk, RoundedCornerShape(12.dp)))
+            Box(Modifier.offset(x = knob).size(24.dp).background(C.knob, RoundedCornerShape(12.dp)))
         }
     }
 }

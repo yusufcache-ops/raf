@@ -89,9 +89,17 @@ object FileIc {
     const val pc = "M4 5h16v11H4zM9 20h6M12 16v4"
     const val usb = "M9 3h6v5H9zM7 8h10v8a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM11 5.5h.01M13 5.5h.01"
 
-    val pdfC = Color(0xFFA12B2B); val xlsC = Color(0xFF3F6B4A); val pptC = Color(0xFF7F5714)
-    val imgC = Color(0xFF3D5F8A); val vidC = Color(0xFF6B4A8A); val audC = Color(0xFF2F6F6F); val othC = Color(0xFF4A463F)
-    val codeC = Color(0xFF8A3D62); val sdC = Color(0xFF3D4F7A); val usbC = Color(0xFF8A3D62)
+    private fun c(light: Long, dark: Long) = if (C.dark) Color(dark) else Color(light)
+    val pdfC get() = c(0xFFA12B2B, 0xFFE88A80)
+    val xlsC get() = c(0xFF3F6B4A, 0xFF8FC29C)
+    val pptC get() = c(0xFF7F5714, 0xFFD9B36A)
+    val imgC get() = c(0xFF3D5F8A, 0xFF8FB4E0)
+    val vidC get() = c(0xFF6B4A8A, 0xFFB99AD9)
+    val audC get() = c(0xFF2F6F6F, 0xFF7CC4C4)
+    val othC get() = c(0xFF4A463F, 0xFFCFC8BA)
+    val codeC get() = c(0xFF8A3D62, 0xFFE09ABB)
+    val sdC get() = c(0xFF3D4F7A, 0xFF9DAEDD)
+    val usbC get() = c(0xFF8A3D62, 0xFFE09ABB)
 
     /** Uzantıya göre (büyük/küçük fark etmez) simge ve renk. */
     fun of(ext: String): Pair<String, Color> = when (ext.lowercase().replace('ı', 'i').replace("i̇", "i")) {
@@ -116,13 +124,13 @@ object FileIc {
 
     /** Özel klasörler kendi simgesini ve rengini alır (Android'in standart adları ve Türkçe karşılıkları). */
     fun folder(name: String): Pair<String, Color> = when (name.lowercase()) {
-        "download", "downloads", "indirilenler", "i̇ndirilenler" -> fDown to Color(0xFF3F6B4A)
+        "download", "downloads", "indirilenler", "i̇ndirilenler" -> fDown to xlsC
         "pictures", "dcim", "camera", "screenshots", "görseller" -> fImg to imgC
         "movies", "videolar", "videos" -> fVid to vidC
         "music", "müzik", "podcasts", "ringtones", "notifications", "alarms", "recordings" -> fAud to audC
-        "documents", "belgeler" -> fDoc to Color(0xFF7F5714)
+        "documents", "belgeler" -> fDoc to pptC
         "arşivler", "archives" -> fZip to othC
-        else -> Ic.folder to Color(0xFFA8492B)
+        else -> Ic.folder to C.accent
     }
 
     /** Kod ailesi metin önizlemesinde eş aralıklı yazıyla açılır. */
