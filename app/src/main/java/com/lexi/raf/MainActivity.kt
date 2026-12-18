@@ -22,6 +22,7 @@ import com.lexi.raf.data.sortEntries
 import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
 import com.lexi.raf.ui.AppsScreen
+import com.lexi.raf.ui.DualScreen
 import com.lexi.raf.data.AppInfo
 import com.lexi.raf.data.installedApps
 import com.lexi.raf.data.apkFileName
@@ -161,6 +162,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var big by remember { mutableStateOf<List<Entry>?>(null) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
     var appsOpen by rememberSaveable { mutableStateOf(false) }
+    var dual by rememberSaveable { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var appMenu by remember { mutableStateOf<AppInfo?>(null) }
     var viewer by remember { mutableStateOf<File?>(null) }
@@ -277,6 +279,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.HOME && appsOpen -> appsOpen = false
+            tab == Tab.FILES && dual -> dual = false
             tab == Tab.HOME && storageOpen -> storageOpen = false
             tab == Tab.FILES && (category != null || favOpen) -> { category = null; favOpen = false; tab = Tab.HOME }
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
@@ -309,7 +312,17 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onApps = { appsOpen = true },
                 onFile = { openAny(it) },
             )
-            Tab.FILES -> BrowserScreen(
+            Tab.FILES -> if (dual) DualScreen(
+                startA = dir, startB = internalRoot, vols = vols, prefs = prefs, refresh = refresh + resumeTick,
+                onClose = { dual = false },
+                onOpenFile = ::openAny,
+                onTransfer = { files, dest, move ->
+                    val cl = Clip(files, move)
+                    if (Ops.clashes(files, dest).isNotEmpty()) clashAsk = cl to dest else paste(cl, dest, Clash.KEEP_BOTH)
+                },
+                onDelete = ::askDelete,
+            ) else BrowserScreen(
+                onDual = if (category == null && !favOpen) ({ selected = emptySet(); clip = null; dual = true }) else null,
                 title = if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
                 crumbs = if (category != null || favOpen) emptyList() else crumbs(dir, vols),
                 emptyText = if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
@@ -351,6 +364,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
 
     val c = clip
     when {
+        tab == Tab.FILES && dual -> {}
         tab == Tab.FILES && selected.isNotEmpty() -> ActionBar(listOf(
             BarAction("Kopyala", Ic.copy) { clip = Clip(selectedFiles(), false); selected = emptySet(); say("Hedef klasöre gidip yapıştır") },
             BarAction("Taşı", Ic.move) { clip = Clip(selectedFiles(), true); selected = emptySet(); say("Hedef klasöre gidip taşı") },
@@ -367,7 +381,7 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         else -> NavBar(tab) { t -> if (t == Tab.FILES && tab == Tab.FILES) openDir(volRoot) else tab = t }
     }
 
-    if (tab == Tab.FILES && category == null && !favOpen && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
+    if (tab == Tab.FILES && !dual && category == null && !favOpen && selected.isEmpty() && c == null && dirState is DirState.Ready) Fab { dialog = Dlg.NewFolder }
 
     JobCard(Jobs.text, Jobs.progress)
     Toast(toast) { toast?.undo?.invoke() }

@@ -1,2 +1,3 @@
-- Uygulama yöneticisi (Ana sayfa > Uygulamalar): yüklü uygulamaların listesi, sürüm ve boyut
-- Bir uygulamaya dokun: aç, APK'sını İndirilenler/Raf klasörüne kaydet, uygulama bilgisi, kaldır
+- Çift panel: Dosyalar'da başlığın yanındaki panel düğmesiyle aç; iki klasör aynı anda görünür (telefon yatayken yan yana)
+- Bir panelde öğeleri basılı tutarak seç, "Kopyala" ya da "Taşı" ile karşı paneldeki klasöre gönder
+- Kökteyken sol üstteki düğme birimler arasında geçer (dahili, SD kart, USB)
