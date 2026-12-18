@@ -8,6 +8,9 @@ import com.lexi.raf.data.Clash
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
+import com.lexi.raf.data.Filter
+import com.lexi.raf.data.searchFiles
+import com.lexi.raf.ui.TrashScreen
 import com.lexi.raf.data.dateText
 import com.lexi.raf.ui.ActionBar
 import com.lexi.raf.ui.AppDialog
@@ -128,6 +131,12 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     var clashAsk by remember { mutableStateOf<Pair<Clip, File>?>(null) }
     var jobText by remember { mutableStateOf<String?>(null) }
     var jobProgress by remember { mutableFloatStateOf(0f) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    var results by remember { mutableStateOf<List<Entry>?>(null) }
+    var trashOpen by rememberSaveable { mutableStateOf(false) }
+    var trashItems by remember { mutableStateOf<List<Trash.Item>?>(null) }
+    var trashMenu by remember { mutableStateOf<Trash.Item?>(null) }
 
     DisposableEffect(Unit) {
         val l: (UpdateState) -> Unit = { update = it }
@@ -137,6 +146,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     LaunchedEffect(resumeTick, refresh) {
         vols = withContext(Dispatchers.IO) { volumes(ctx) }
         stats = withContext(Dispatchers.IO) { mediaStats(ctx) }
+        val roots = vols.map { it.root }
+        trashItems = withContext(Dispatchers.IO) { Trash.purgeOld(roots); Trash.list(roots) }
+    }
+    LaunchedEffect(query, filter, prefs.showHidden, refresh) {
+        if (query.isBlank() && filter == Filter.ALL) { results = emptyList(); return@LaunchedEffect }
+        results = null
+        delay(250)
+        results = withContext(Dispatchers.IO) { searchFiles(ctx, query, filter, prefs.showHidden) }
     }
     LaunchedEffect(toast) { if (toast != null) { delay(if (toast?.undo != null) 5000 else 2500); toast = null } }
 
@@ -213,14 +230,16 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
     fun goBack() {
         when {
             detail != null -> detail = null
+            trashMenu != null -> trashMenu = null
             clashAsk != null -> clashAsk = null
             sortSheet -> sortSheet = false
             selected.isNotEmpty() -> selected = emptySet()
+            tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.FILES && dir.path != volRoot.path && dir.parentFile != null -> openDir(dir.parentFile!!)
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty()) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -267,8 +286,17 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
                 onEndSelect = { selected = emptySet() },
                 onSelectAll = { selected = if (selected.size == readyItems.size) emptySet() else readyItems.map { it.file.path }.toSet() },
             )
-            Tab.SEARCH -> SearchScreen()
-            Tab.SETTINGS -> SettingsScreen(prefs, update, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) })
+            Tab.SEARCH -> SearchScreen(
+                query = query, onQuery = { query = it },
+                filter = filter, onFilter = { filter = it },
+                results = results, history = prefs.history,
+                onSubmit = { prefs.addHistory(query) },
+                onClearHistory = prefs::clearHistory,
+                onOpen = { e -> prefs.addHistory(query); if (e.isDir) openDir(e.file) else openFile(ctx, e.file)?.let(::say) },
+                onMore = { detail = it },
+            )
+            Tab.SETTINGS -> if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { Updater.install(ctx) }, onTrash = { trashOpen = true })
         }
     }
 
@@ -306,6 +334,15 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         SheetOption("Atla", "Çakışan öğeler olduğu yerde kalır", false) { ca?.let { paste(it.first, it.second, Clash.SKIP) } },
     )) { clashAsk = null }
 
+    val tm = trashMenu
+    OptionSheet(tm != null, tm?.name ?: "", listOf(
+        SheetOption("Geri yükle", "Eski konumuna döner", false) {
+            trashMenu = null
+            tm?.let { t -> runJob("Geri yükleniyor") { Trash.restoreItems(listOf(t)); say("${t.name} geri yüklendi") } }
+        },
+        SheetOption("Kalıcı olarak sil", "Bu işlem geri alınamaz", false) { trashMenu = null; tm?.let { dialog = Dlg.Purge(listOf(it)) } },
+    )) { trashMenu = null }
+
     val d = detail
     DetailSheet(
         entry = d,
@@ -342,6 +379,14 @@ private fun App(prefs: Prefs, resumeTick: Int, onAllow: () -> Unit) {
         Dlg.NewFolder -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
             try { Ops.mkdir(dir, name); dialog = null; refresh++ } catch (e: Exception) { say(e.message ?: "Klasör oluşturulamadı") }
         }
+        is Dlg.Purge -> AppDialog(
+            title = "${g.items[0].name} kalıcı olarak silinsin mi?", body = "Bu işlem geri alınamaz.",
+            confirm = "Kalıcı sil", danger = true, onDismiss = { dialog = null },
+        ) { dialog = null; runJob("Siliniyor") { Trash.purge(g.items); say("Kalıcı olarak silindi") } }
+        Dlg.EmptyTrash -> AppDialog(
+            title = "Çöp kutusu boşaltılsın mı?", body = "${trashItems?.size ?: 0} öğe kalıcı olarak silinir. Bu işlem geri alınamaz.",
+            confirm = "Boşalt", danger = true, onDismiss = { dialog = null },
+        ) { dialog = null; val all = trashItems.orEmpty(); runJob("Boşaltılıyor") { Trash.purge(all); say("Çöp kutusu boşaltıldı") } }
         null -> {}
     }
 
@@ -358,6 +403,8 @@ private sealed class Dlg {
     data class Delete(val files: List<File>) : Dlg()
     data class Rename(val file: File) : Dlg()
     data object NewFolder : Dlg()
+    data class Purge(val items: List<Trash.Item>) : Dlg()
+    data object EmptyTrash : Dlg()
 }
 
 private fun uriOf(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)

@@ -1,6 +1,19 @@
 package com.lexi.raf.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import com.lexi.raf.data.Entry
+import com.lexi.raf.data.Filter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -64,16 +77,86 @@ fun PermissionScreen(onGrant: () -> Unit) {
     }
 }
 
-/** Arama: sonraki adımda gelecek. */
+/** Arama (Claude Design · Arama). */
 @Composable
-fun SearchScreen() {
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Arama", style = T.h1)
-        Row(Modifier.fillMaxWidth().height(52.dp).glass(18.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Glyph(Ic.search, C.muted)
-            Text("Dosya adı ara", style = T.body.copy(color = C.muted, fontSize = T.body.fontSize * 16 / 15))
+fun SearchScreen(
+    query: String, onQuery: (String) -> Unit,
+    filter: Filter, onFilter: (Filter) -> Unit,
+    results: List<Entry>?, history: List<String>,
+    onSubmit: () -> Unit, onClearHistory: () -> Unit,
+    onOpen: (Entry) -> Unit, onMore: (Entry) -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Arama", style = T.h1)
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).glass(18.dp).clickable(remember { MutableInteractionSource() }, null) { focus.requestFocus() }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Glyph(Ic.search, C.muted)
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Dosya adı ara", style = T.body.copy(color = C.muted, fontSize = T.body.fontSize * 16 / 15))
+                    BasicTextField(
+                        query, onQuery, singleLine = true,
+                        textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
+                        cursorBrush = SolidColor(C.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    )
+                }
+                if (query.isNotEmpty()) Box(Modifier.size(36.dp).tap(18.dp) { onQuery("") }, contentAlignment = Alignment.Center) { Glyph(Ic.close, C.muted, size = 18.dp) }
+            }
         }
-        EmptyState(Ic.search, C.accent, "Arama yakında", "Dosya araması bir sonraki sürümlerde gelecek.")
+        LazyRow(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(Filter.entries) { f ->
+                val on = f == filter
+                Box(
+                    Modifier.heightIn(min = 44.dp).glass(22.dp, fill = if (on) C.accent else C.glass, line = if (on) C.accent else C.glassLine)
+                        .tap(22.dp) { onFilter(f) }.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(f.label, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (on) C.onAccent else C.text)) }
+            }
+        }
+        val showHist = query.isBlank() && filter == Filter.ALL
+        Text(
+            when {
+                showHist -> if (history.isEmpty()) "" else "Son aramalar"
+                results == null -> "Aranıyor…"
+                results.size >= 300 -> "300+ sonuç"
+                else -> "${results.size} sonuç"
+            },
+            style = T.small, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showHist) {
+                items(history) { h ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(16.dp) { onQuery(h) }.padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Glyph("M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z", C.muted)
+                        Text(h, style = T.body)
+                    }
+                }
+                if (history.isNotEmpty()) item {
+                    Box(Modifier.heightIn(min = 44.dp).tap(12.dp, onClearHistory).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+                        Text("Geçmişi temizle", style = T.bodyM.copy(color = C.accent, fontWeight = FontWeight.SemiBold, fontSize = T.small.fontSize * 14 / 13))
+                    }
+                }
+            } else if (results != null) {
+                items(results, key = { it.file.path }) { e ->
+                    ItemRow(e.isDir, e.ext, e.name, e.file.parent?.substringAfterLast("/0/", e.file.parent ?: "")?.ifBlank { "Dahili depolama" } ?: "", onMore = { onMore(e) }) { onOpen(e) }
+                }
+                if (results.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(top = 100.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Sonuç bulunamadı", style = T.bodyM.copy(fontSize = T.body.fontSize * 16 / 15))
+                        Text("Başka bir ad dene ya da filtreyi değiştir.", style = T.small)
+                    }
+                }
+            }
+        }
     }
 }
 

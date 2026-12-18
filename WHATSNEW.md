@@ -1,6 +1,3 @@
-- Seçim: "Seç" düğmesi ya da basılı tutarak çoklu seçim, "Tümü"
-- Kopyala ve taşı: hedef klasöre gidip "Yapıştır"; aynı adda öğe varsa ikisini de tut, değiştir ya da atla
-- Sil: öğeler çöp kutusuna taşınır, "Geri al" ile geri gelir; isteğe bağlı onay (Ayarlar)
-- Dosya detayı paneli (⋮): bilgiler, aç, birlikte aç, paylaş, yeniden adlandır, sil
-- ZIP olarak sıkıştırma ve ZIP'i çıkarma
-- Yeni klasör düğmesi, işlem ilerleme kartı
+- Arama: cihaz genelinde dosya ve klasör adı araması; Belgeler, Görseller, Videolar, Ses süzgeçleri; son aramalar
+- Çöp kutusu (Ayarlar > Çöp kutusu): geri yükleme, kalıcı silme, boşaltma; 30 günden eski öğeler kendiliğinden silinir
+- Arama sonuçlarında da detay paneli (⋮)

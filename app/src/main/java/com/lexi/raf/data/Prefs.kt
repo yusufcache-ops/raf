@@ -16,6 +16,13 @@ class Prefs(ctx: Context) {
     var askDelete by mutableStateOf(sp.getBoolean("askDel", true)); private set
     fun updateAskDelete(v: Boolean) { askDelete = v; sp.edit().putBoolean("askDel", v).apply() }
 
+    var history by mutableStateOf(sp.getString("hist", "")!!.split('\n').filter { it.isNotBlank() }); private set
+    fun addHistory(q: String) {
+        val v = q.trim(); if (v.isEmpty()) return
+        history = (listOf(v) + history.filter { it != v }).take(5); sp.edit().putString("hist", history.joinToString("\n")).apply()
+    }
+    fun clearHistory() { history = emptyList(); sp.edit().remove("hist").apply() }
+
     fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     fun updateHidden(v: Boolean) { showHidden = v; sp.edit().putBoolean("hidden", v).apply() }

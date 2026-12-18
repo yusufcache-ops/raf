@@ -4,6 +4,8 @@ import com.lexi.raf.data.Clash
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Ops
 import com.lexi.raf.data.Trash
+import com.lexi.raf.data.fold
+import com.lexi.raf.data.likeEscape
 import com.lexi.raf.data.Sort
 import com.lexi.raf.data.Volume
 import com.lexi.raf.data.crumbs
@@ -109,5 +111,25 @@ class RafTest {
         assertTrue(!f.exists() && !d.exists())
         assertEquals(2, Trash.restore(ids, root))
         assertTrue(f.exists() && d.isDirectory)
+    }
+
+    @Test fun aramaKatlama() {
+        assertTrue(fold("IMG_2041.jpg").contains(fold("img")))
+        assertTrue(fold("İstanbul.pdf").contains(fold("ist")))
+        assertTrue(fold("Işık.txt").contains(fold("ISIK")))
+        assertEquals("50\\%\\_a", likeEscape("50%_a"))
+    }
+
+    @Test fun copListeVeKaliciSil() {
+        val root = tmp()
+        val a = File(root, "a.txt").apply { writeText("1") }; val b = File(root, "b.txt").apply { writeText("2") }
+        Trash.move(listOf(a), root); Thread.sleep(5); Trash.move(listOf(b), root)
+        val items = Trash.list(listOf(root))
+        assertEquals(listOf("b.txt", "a.txt"), items.map { it.name })
+        Trash.purge(listOf(items[0]))
+        assertEquals(listOf("a.txt"), Trash.list(listOf(root)).map { it.name })
+        Trash.purgeOld(listOf(root), now = System.currentTimeMillis() + 31L * 24 * 3600 * 1000)
+        assertTrue(Trash.list(listOf(root)).isEmpty())
+        assertEquals(0, Trash.dirFor(root).listFiles()!!.count { it.name != "index.json" && it.name != ".nomedia" })
     }
 }

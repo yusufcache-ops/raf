@@ -210,4 +210,26 @@ object Trash {
         write(dir, items)
         return n
     }
+
+    /** Tüm birimlerdeki çöp öğeleri, en yeni önce. */
+    @Synchronized
+    fun list(volRoots: List<File>): List<Item> = volRoots.flatMap { read(dirFor(it)) }.sortedByDescending { it.time }
+
+    /** Kalıcı olarak siler (geri alınamaz). */
+    @Synchronized
+    fun purge(items: List<Item>) {
+        items.groupBy { it.dir }.forEach { (dir, its) ->
+            its.forEach { it.file.deleteRecursively() }
+            write(dir, read(dir).filter { r -> its.none { it.id == r.id } })
+        }
+    }
+
+    /** 30 günden eski öğeleri siler. */
+    fun purgeOld(volRoots: List<File>, now: Long = System.currentTimeMillis()) {
+        val old = list(volRoots).filter { now - it.time > 30L * 24 * 3600 * 1000 }
+        if (old.isNotEmpty()) purge(old)
+    }
+
+    /** Geri yükleme: öğeleri kendi birimlerine göre. */
+    fun restoreItems(items: List<Item>): Int = items.groupBy { it.dir.parentFile!! }.entries.sumOf { (root, its) -> restore(its.map { it.id }, root) }
 }
