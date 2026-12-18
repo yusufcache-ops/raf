@@ -41,7 +41,7 @@ sealed class Incoming {
     }
 }
 
-/** Dosya türü istenen türlerden birine uyuyor mu ("image/*" gibi joker türler dahil). */
+/** Dosya türü istenen türlerden birine uyuyor mu (image/jpeg ya da tüm resimler gibi joker türler dahil). */
 fun mimeMatches(name: String, wanted: List<String>): Boolean {
     if (wanted.isEmpty() || wanted.any { it == "*/*" || it == "*" }) return true
     val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
