@@ -59,9 +59,11 @@ fun previewKind(name: String): PreviewKind? = when (name.substringAfterLast('.',
 
 /** Tek bir dosya ya da klasör için liste öğesi. */
 fun entryOf(f: File, showHidden: Boolean): Entry {
-    val dir = f.isDirectory
+    // Tek stat çağrısıyla tür, boyut ve tarih (isDirectory + length + lastModified üç ayrı çağrıydı)
+    val at = try { java.nio.file.Files.readAttributes(f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java) } catch (_: Exception) { null }
+    val dir = at?.isDirectory ?: f.isDirectory
     val kids = if (dir) f.list()?.count { showHidden || !it.startsWith(".") } ?: 0 else 0
-    return Entry(f, f.name, dir, if (dir) 0L else f.length(), f.lastModified(), kids)
+    return Entry(f, f.name, dir, if (dir) 0L else at?.size() ?: f.length(), at?.lastModifiedTime()?.toMillis() ?: f.lastModified(), kids)
 }
 
 /** Uzantı rozeti: "Sözleşme.pdf" -> "PDF"; uzantısız dosya -> "DOSYA". */
@@ -81,18 +83,18 @@ fun Entry.gridMeta(): String = if (isDir) "$childCount öğe" else sizeText(size
 fun listDir(dir: File, showHidden: Boolean, sort: Sort, rev: Boolean = false): List<Entry>? {
     val files = dir.listFiles() ?: return null
     val coll = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }
-    val entries = files.asSequence()
-        .filter { showHidden || !it.name.startsWith(".") }
-        .map { f ->
-            val dir = f.isDirectory
-            val kids = if (dir) f.list()?.count { showHidden || !it.startsWith(".") } ?: 0 else 0
-            Entry(f, f.name, dir, if (dir) 0L else f.length(), f.lastModified(), kids)
-        }.toList()
+    // Büyük klasörlerde öğeler birkaç iş parçacığında okunur (her öğe bir stat, klasörse bir de içerik sayımı)
+    val shown = files.filter { showHidden || !it.name.startsWith(".") }
+    val entries: List<Entry> = if (shown.size < 64) shown.map { entryOf(it, showHidden) }
+        else shown.parallelStream().map { entryOf(it, showHidden) }.collect(java.util.stream.Collectors.toList())
     return sortEntries(entries, sort, coll, rev)
 }
 
 fun sortEntries(entries: List<Entry>, sort: Sort, coll: Collator = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }, rev: Boolean = false): List<Entry> {
-    val byName = Comparator<Entry> { a, b -> coll.compare(a.name, b.name) }
+    // Ad karşılaştırması için sıralama anahtarları bir kez üretilir (her karşılaştırmada Collator çalıştırmak yavaş)
+    val keys = java.util.IdentityHashMap<Entry, java.text.CollationKey>(entries.size)
+    for (e in entries) keys[e] = coll.getCollationKey(e.name)
+    val byName = Comparator<Entry> { a, b -> keys.getValue(a).compareTo(keys.getValue(b)) }
     val inner = when (sort) {
         Sort.NAME -> byName
         Sort.DATE -> compareByDescending<Entry> { it.modified }.then(byName)

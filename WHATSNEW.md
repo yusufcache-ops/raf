@@ -1,1 +1,2 @@
-- Yeni uygulama ikonu: krem zeminde ortadan sekmeli, simetrik kiremit klasör (açılış ekranı da)
+- Daha hızlı klasör açma: büyük klasörlerde öğeler paralel okunuyor, sıralama hızlandı
+- Daha küçük APK: yalnız 64 bit ARM için derleniyor

@@ -19,6 +19,8 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        // Yalnız 64 bit ARM (güncel tüm Samsung telefon ve tabletler): diğer işlemci türlerinin yerel kütüphaneleri APK'ya girmez
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Güncellemenin üzerine kurulabilmesi için her sürüm aynı anahtarla imzalanmalı.
