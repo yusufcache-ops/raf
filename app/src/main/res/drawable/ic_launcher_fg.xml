@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Raf ikonu: içinden kâğıt görünen krem klasör (Claude Design · sade tema) -->
+<!-- Raf ikonu (E · ters klasör): krem zeminde ortadan sekmeli, simetrik kiremit klasör -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
-    <path android:fillColor="#FF7A3019" android:pathData="M120,196a30,30 0,0 1,30 -30h72a30,30 0,0 1,21 9l16,16a30,30 0,0 0,21 9h82a30,30 0,0 1,30 30v112a30,30 0,0 1,-30 30H150a30,30 0,0 1,-30 -30z" />
-    <path android:fillColor="#FFF3D9CB" android:pathData="M172,204h168a16,16 0,0 1,16 16v88a16,16 0,0 1,-16 16h-168a16,16 0,0 1,-16 -16v-88a16,16 0,0 1,16 -16z" />
-    <path android:fillColor="#8CA8492B" android:pathData="M185,228h86a5,5 0,0 1,0 10h-86a5,5 0,0 1,0 -10z" />
-    <path android:fillColor="#FFFFFDF8" android:pathData="M136,250h240a36,36 0,0 1,36 36v74a36,36 0,0 1,-36 36h-240a36,36 0,0 1,-36 -36v-74a36,36 0,0 1,36 -36z" />
-    <path android:fillColor="#FF1F1D1A" android:pathData="M233,314h46a7,7 0,0 1,0 14h-46a7,7 0,0 1,0 -14z" />
+    <path android:fillColor="#FF7A3019" android:pathData="M222,156h68a18,18 0,0 1,18,18v16a18,18 0,0 1,-18,18h-68a18,18 0,0 1,-18,-18v-16a18,18 0,0 1,18,-18z" />
+    <path android:fillColor="#FF7A3019" android:pathData="M170,180h172a30,30 0,0 1,30,30v120a30,30 0,0 1,-30,30h-172a30,30 0,0 1,-30,-30v-120a30,30 0,0 1,30,-30z" />
+    <path android:fillColor="#FFE3AE97" android:pathData="M184,200h144a16,16 0,0 1,16,16v98a16,16 0,0 1,-16,16h-144a16,16 0,0 1,-16,-16v-98a16,16 0,0 1,16,-16z" />
+    <path android:fillColor="#FFA8492B" android:pathData="M164,244h184a32,32 0,0 1,32,32v64a32,32 0,0 1,-32,32h-184a32,32 0,0 1,-32,-32v-64a32,32 0,0 1,32,-32z" />
+    <path android:fillColor="#FFFFFDF8" android:pathData="M229,300h54a7,7 0,0 1,7,7v0a7,7 0,0 1,-7,7h-54a7,7 0,0 1,-7,-7v-0a7,7 0,0 1,7,-7z" />
 </vector>

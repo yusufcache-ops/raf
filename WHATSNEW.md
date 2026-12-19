@@ -1,1 +1,1 @@
-- Android/data: bağlıyken klasörün açılmaması düzeltildi
+- Yeni uygulama ikonu: krem zeminde ortadan sekmeli, simetrik kiremit klasör (açılış ekranı da)
