@@ -135,12 +135,12 @@ class WebShare(private val root: File, val token: String, port: Int = 0) : Close
             else "<a class=\"r\" href=\"${link("d", rel + f.name)}\"><b>↓</b><span>${esc(f.name)}</span><i>${esc(com.lexi.raf.sizeText(f.length()))}</i></a>"
         }
         return """<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Raf · ${esc(dir.name)}</title>
-<style>body{margin:0;background:#0B0A12;color:#F3F1FA;font:15px system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
-h1{font-size:26px;margin:0 0 6px}a{color:#B79CFF;text-decoration:none}.c{color:#A9A4BD;margin-bottom:18px}
-.r{display:flex;gap:14px;align-items:center;padding:13px 14px;border-radius:14px;color:#F3F1FA}.r:hover{background:rgba(255,255,255,.07)}
-.r b{width:22px;color:#B79CFF;font-weight:400}.r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r i{color:#A9A4BD;font-style:normal;font-size:13px}
-.u{margin:18px 0;padding:16px;border:1px dashed rgba(255,255,255,.25);border-radius:16px}.u p{margin:10px 0 0;color:#A9A4BD;font-size:13px}
-button{font:inherit;background:#B79CFF;color:#14101F;border:0;border-radius:12px;padding:11px 18px;font-weight:600;cursor:pointer}</style></head>
+<style>body{margin:0;background:#F6F3EC;color:#1F1D1A;font:15px system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:32px 16px 60px}
+h1{font:500 30px Georgia,serif;margin:0 0 6px}a{color:#A8492B;text-decoration:none}.c{color:#6B665D;margin-bottom:18px}
+.r{display:flex;gap:14px;align-items:center;padding:13px 16px;margin-bottom:6px;border-radius:18px;background:#FFFDF8;border:1px solid #E4DED2;color:#1F1D1A}.r:hover{background:#EDE8DD}
+.r b{width:22px;color:#A8492B;font-weight:400}.r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r i{color:#6B665D;font-style:normal;font-size:13px}
+.u{margin:18px 0;padding:16px;border:1px dashed #D8D1C3;border-radius:18px;background:#FFFDF8}.u p{margin:10px 0 0;color:#6B665D;font-size:13px}
+button{font:inherit;background:#1F1D1A;color:#FFFDF8;border:0;border-radius:16px;padding:11px 18px;font-weight:600;cursor:pointer}</style></head>
 <body><main><h1>Raf</h1><div class="c">$crumbs</div>
 <div class="u"><input id="f" type="file" multiple> <button id="g">Bu klasöre yükle</button><p id="s">Dosyaları seçip yükle. Aynı adda dosya varsa yeni dosya (2) eki alır.</p></div>
 ${if (items.isEmpty()) "<div class=\"c\">Bu klasör boş.</div>" else rows}

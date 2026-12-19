@@ -75,20 +75,9 @@ fun BrowserScreen(
 ) {
     val selecting = selected.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
-        if (selecting) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                RoundButton(Ic.close, onEndSelect)
-                Text("${selected.size} seçildi", style = T.h1s, modifier = Modifier.weight(1f))
-                Box(Modifier.height(44.dp).tap(22.dp, onSelectAll).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                    Text("Tümü", style = T.bodyM.copy(color = C.accent, fontWeight = FontWeight.SemiBold, fontSize = T.small.fontSize * 14 / 13))
-                }
-            }
-        } else TopBar(title, onBack) {
-            if (state is DirState.Ready && state.items.isNotEmpty()) {
+        // Seçim modunda başlık aynı kalır, yalnız "Seç" gizlenir; seçim işlemleri alt paneldedir
+        TopBar(title, onBack) {
+            if (!selecting && state is DirState.Ready && state.items.isNotEmpty()) {
                 Box(Modifier.height(44.dp).glass(22.dp).tap(22.dp, onStartSelect).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                     Text("Seç", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                 }

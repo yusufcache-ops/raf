@@ -1,2 +1,4 @@
-- Dosya detayı sadeleşti: kısa başlık, küçük bilgi kartı (konuma dokununca klasöre gider, tam yolu kopyala, SHA-256), tek satır etiketler, işlem listesi
-- Silince çıkan "çöpe taşındı" bildirimi kaldırıldı (silinenler yine çöp kutusunda)
+- Seçim modunda üstte ikinci bir "N seçildi / Tümü" satırı çıkmıyor; seçim işlemleri yalnız alt panelde (tasarımdaki gibi)
+- Bildirimler artık alt sayfaların önünde görünüyor (ör. "Adres kopyalandı")
+- Wi-Fi paylaşımının tarayıcı sayfası da krem temaya geçti
+- Tema değişiminde gereksiz yeniden çizim düzeltildi

@@ -185,7 +185,8 @@ open class MainActivity : ComponentActivity() {
         setContent {
             // Tema: Açık, Koyu ya da Sistemi izle
             val sysDark = isSystemInDarkTheme()
-            C.dark = when (prefs.theme) { 1 -> false; 2 -> true; else -> sysDark }
+            val wantDark = when (prefs.theme) { 1 -> false; 2 -> true; else -> sysDark }
+            if (C.dark != wantDark) C.dark = wantDark
             LaunchedEffect(C.dark) {
                 val bar = if (C.dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -862,7 +863,6 @@ private fun App(
     }
 
     JobCard(Jobs.text, Jobs.progress)
-    Toast(toast) { toast?.undo?.invoke() }
 
     OptionSheet(sortSheet, "Sırala", Sort.entries.map { s ->
         SheetOption("${s.label} ${s.arrow(prefs.sort == s && prefs.sortRev)}", s.subFor(prefs.sort == s && prefs.sortRev), prefs.sort == s) {
@@ -1220,6 +1220,8 @@ private fun App(
         onLater = { (u as? UpdateState.Available)?.let { dismissedCode = it.info.code }; updFailed = false; updAsked = false },
         onRetry = { if (updFailed) { updFailed = false; Updater.install(ctx) } else Updater.check(force = true) },
     )
+    // Bildirim en üstte: alt sayfaların ve perdenin önünde görünür
+    Toast(toast) { toast?.undo?.invoke() }
 }
 
 private fun copyText(ctx: Context, text: String) {
