@@ -60,7 +60,7 @@ data class DetailActions(
 )
 
 @Composable
-fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolean, onFav: () -> Unit, tagNames: List<String>, tags: Set<Int>, onTag: (Int) -> Unit, actions: DetailActions, onClose: () -> Unit) {
+fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolean, onFav: () -> Unit, tagList: List<com.lexi.raf.data.Tag>, tags: Set<Int>, onTag: (Int) -> Unit, onNewTag: () -> Unit, actions: DetailActions, onClose: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
@@ -100,16 +100,8 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tagNames.forEachIndexed { i, n ->
-                        val on = i in tags
-                        Row(
-                            Modifier.height(40.dp).glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) TagColors[i] else C.glassLine).tap(20.dp) { onTag(i) }.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Box(Modifier.size(9.dp).background(TagColors[i], RoundedCornerShape(5.dp)))
-                            Text(n, style = T.bodyM.copy(fontSize = T.small.fontSize))
-                        }
-                    }
+                    tagList.forEach { t -> TagChip(t.name, tagColor(t.color), on = t.id in tags) { onTag(t.id) } }
+                    NewTagChip(onNewTag)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f).height(52.dp).background(C.ink, RoundedCornerShape(18.dp)).tap(18.dp, actions.open), contentAlignment = Alignment.Center) {

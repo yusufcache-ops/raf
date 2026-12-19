@@ -56,7 +56,6 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.widget.Toast
 import com.lexi.raf.ui.TagColors
-import com.lexi.raf.data.TAG_NAMES
 import com.lexi.raf.data.ContentSearch
 import com.lexi.raf.data.contentCandidates
 import kotlinx.coroutines.ensureActive
@@ -123,6 +122,8 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.tagColor
+import com.lexi.raf.ui.TagDialog
 import com.lexi.raf.ui.SlideIn
 import com.lexi.raf.ui.PopIn
 import androidx.compose.animation.AnimatedVisibility
@@ -654,16 +655,18 @@ private fun App(
                 onApps = { appsOpen = true },
                 netCount = prefs.nets.size,
                 onNet = { netOpen = true },
-                tagNames = prefs.tagNames,
-                tagCounts = TAG_NAMES.indices.map { prefs.pathsWith(it).size },
+                tags = prefs.tagList,
+                tagCounts = prefs.tagList.associate { it.id to prefs.pathsWith(it.id).size },
+                onNewTag = { dialog = Dlg.TagEdit(null, null) },
+                onEditTag = { id -> dialog = Dlg.TagEdit(id, null) },
                 onTag = ::openTag,
                 onFile = { openAny(it) },
             )
             }
             Tab.FILES -> BrowserScreen(
                 navKey = if (tagOpen != null) "#etiket$tagOpen" else if (favOpen) "#favori" else category?.let { "#" + it.name } ?: dir.path,
-                tagDots = { path -> prefs.tags[path].orEmpty().sorted().map { TagColors[it] } },
-                title = if (tagOpen != null) prefs.tagNames[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
+                tagDots = { path -> prefs.tags[path].orEmpty().sorted().mapNotNull { id -> prefs.tag(id)?.let { tagColor(it.color) } } },
+                title = if (tagOpen != null) prefs.tag(tagOpen!!)?.name ?: "Etiket" else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
                 crumbs = if (category != null || favOpen || tagOpen != null) emptyList() else crumbs(dir, vols),
                 emptyText = if (tagOpen != null) "Bu etikette öğe yok" to "Bir öğenin ⋮ panelinden etiket ekleyebilirsin." else if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
                 state = dirState,
@@ -911,9 +914,9 @@ private fun App(
         },
     )) { appMenu = null }
 
-    OptionSheet(tagsSheet, "Etiket adları", prefs.tagNames.mapIndexed { i, n ->
-        SheetOption(n, "Adını değiştir", false) { tagsSheet = false; dialog = Dlg.RenameTag(i) }
-    }) { tagsSheet = false }
+    OptionSheet(tagsSheet, "Etiketler", prefs.tagList.map { t ->
+        SheetOption(t.name, "${prefs.pathsWith(t.id).size} öğe · düzenle", false) { tagsSheet = false; dialog = Dlg.TagEdit(t.id, null) }
+    } + SheetOption("+ Yeni etiket", "Ad ve renk seç", false) { tagsSheet = false; dialog = Dlg.TagEdit(null, null) }) { tagsSheet = false }
 
     val tm = trashMenu
     OptionSheet(tm != null, tm?.name ?: "", listOf(
@@ -944,7 +947,8 @@ private fun App(
                 },
             )
         } ?: emptyList(),
-        tagNames = prefs.tagNames,
+        tagList = prefs.tagList,
+        onNewTag = { d?.let { dialog = Dlg.TagEdit(null, it.file.path) } },
         fav = d != null && d.file.path in prefs.favorites,
         tags = d?.let { prefs.tags[it.file.path] }.orEmpty(),
         onTag = { id -> d?.let { prefs.toggleTag(it.file.path, id) } },
@@ -996,8 +1000,26 @@ private fun App(
         Dlg.NewText -> AppDialog(title = "Yeni metin dosyası", input = "Yeni not.txt", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
             try { val f = TextFiles.create(dir, name); dialog = null; refresh++; viewer = f; gallery = emptyList() } catch (e: Exception) { say(e.message ?: "Dosya oluşturulamadı") }
         }
-        is Dlg.RenameTag -> AppDialog(title = "Etiket adı", input = prefs.tagNames[g.id], confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
-            prefs.renameTag(g.id, name); dialog = null
+        is Dlg.TagEdit -> {
+            val t = g.id?.let { prefs.tag(it) }
+            TagDialog(
+                title = if (t == null) "Yeni etiket" else "Etiketi düzenle",
+                name = t?.name ?: "", color = t?.color ?: (prefs.tagList.size % TagColors.size),
+                onDismiss = { dialog = null },
+                onDelete = t?.let { tt -> { dialog = Dlg.TagDelete(tt.id) } },
+            ) { name, col ->
+                if (t == null) { val id = prefs.addTag(name, col); g.assignTo?.let { prefs.toggleTag(it, id) } }
+                else prefs.updateTag(t.id, name, col)
+                dialog = null
+            }
+        }
+        is Dlg.TagDelete -> AppDialog(
+            title = "\"${prefs.tag(g.id)?.name ?: "Etiket"}\" silinsin mi?",
+            body = "Etiket ${prefs.pathsWith(g.id).size} öğeden kaldırılır. Dosyaların kendisi silinmez.",
+            confirm = "Sil", danger = true, onDismiss = { dialog = null },
+        ) {
+            if (tagOpen == g.id) { tagOpen = null; tab = Tab.HOME }
+            prefs.deleteTag(g.id); dialog = null
         }
         is Dlg.DeleteEmpty -> AppDialog(
             title = "${g.dirs.size} boş klasör silinsin mi?", body = "Bu klasörlerde hiç dosya yok. Silinenler çöp kutusuna gitmez.",
@@ -1247,7 +1269,8 @@ private sealed class Dlg {
     data class Rename(val file: File) : Dlg()
     data object NewFolder : Dlg()
     data object NewText : Dlg()
-    data class RenameTag(val id: Int) : Dlg()
+    data class TagEdit(val id: Int?, val assignTo: String?) : Dlg()
+    data class TagDelete(val id: Int) : Dlg()
     data class DeleteEmpty(val dirs: List<File>) : Dlg()
     data class BatchRename(val files: List<File>) : Dlg()
     data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()

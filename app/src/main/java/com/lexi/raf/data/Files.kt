@@ -36,6 +36,9 @@ data class Entry(
 /** Etiketler: sabit beş renk; sıra numarası kimliktir. */
 val TAG_NAMES = listOf("Önemli", "İş", "Kişisel", "Fatura", "Sonra")
 
+/** Kullanıcının etiketi: [color] etiket renk paletindeki sıra. */
+data class Tag(val id: Int, val name: String, val color: Int)
+
 enum class PreviewKind { IMAGE, TEXT, VIDEO, AUDIO, PDF, OFFICE }
 
 private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")

@@ -60,8 +60,10 @@ fun HomeScreen(
     onApps: () -> Unit,
     netCount: Int,
     onNet: () -> Unit,
-    tagNames: List<String>,
-    tagCounts: List<Int>,
+    tags: List<com.lexi.raf.data.Tag>,
+    tagCounts: Map<Int, Int>,
+    onNewTag: () -> Unit = {},
+    onEditTag: (Int) -> Unit = {},
     onTag: (Int) -> Unit,
     onFile: (File) -> Unit,
 ) {
@@ -134,16 +136,10 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Etiketler", style = T.h2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tagNames.forEachIndexed { i, n ->
-                    Row(
-                        Modifier.height(36.dp).glass(18.dp).tap(18.dp) { onTag(i) }.padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        Box(Modifier.size(8.dp).background(TagColors[i], RoundedCornerShape(4.dp)))
-                        Text(n, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
-                        Text("${tagCounts.getOrElse(i) { 0 }}", style = T.tiny)
-                    }
+                tags.forEach { t ->
+                    TagChip(t.name, tagColor(t.color), tagCounts[t.id] ?: 0, onLong = { onEditTag(t.id) }) { onTag(t.id) }
                 }
+                NewTagChip(onNewTag)
             }
         }
     }

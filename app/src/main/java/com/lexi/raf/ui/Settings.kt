@@ -61,7 +61,7 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
             Divider()
             NavRow("Çöp kutusu", if (trashCount == 0) "Boş" else "$trashCount öğe", onTrash)
             Divider()
-            NavRow("Etiket adları", prefs.tagNames.joinToString(", "), onTags)
+            NavRow("Etiketler", "${prefs.tagList.size} etiket", onTags)
             Divider()
             NavRow("Uygulamalar", "Yüklü uygulamalar ve APK'lar", onApps)
             Divider()

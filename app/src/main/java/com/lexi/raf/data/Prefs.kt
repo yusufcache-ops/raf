@@ -62,10 +62,35 @@ class Prefs(ctx: Context) {
     fun moveTags(old: String, new: String) { tags[old]?.let { storeTags(tags - old + (new to it)) } }
     fun pathsWith(id: Int): List<String> = tags.filterValues { id in it }.keys.toList()
 
-    var tagNames by mutableStateOf(TAG_NAMES.indices.map { sp.getString("tagName$it", null) ?: TAG_NAMES[it] }); private set
-    fun renameTag(id: Int, name: String) {
-        val n = name.trim().take(20).ifEmpty { TAG_NAMES[id] }
-        tagNames = tagNames.toMutableList().also { it[id] = n }; sp.edit().putString("tagName$id", n).apply()
+    /** Etiket listesi; eski sürümün 5 sabit etiketi (adları değiştirilmiş olabilir) aynı kimliklerle taşınır. */
+    var tagList by mutableStateOf(loadTagList()); private set
+    private fun loadTagList(): List<Tag> {
+        sp.getString("tagList", null)?.let { raw ->
+            runCatching {
+                val a = JSONArray(raw)
+                return (0 until a.length()).map { a.getJSONObject(it) }.map { Tag(it.getInt("id"), it.getString("name"), it.getInt("color")) }
+            }
+        }
+        return TAG_NAMES.indices.map { Tag(it, sp.getString("tagName$it", null) ?: TAG_NAMES[it], it) }
+    }
+    private fun saveTagList(v: List<Tag>) {
+        tagList = v
+        val a = JSONArray(); v.forEach { a.put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)) }
+        sp.edit().putString("tagList", a.toString()).apply()
+    }
+    fun tag(id: Int): Tag? = tagList.firstOrNull { it.id == id }
+    /** Yeni etiket; kimliğini döndürür. */
+    fun addTag(name: String, color: Int): Int {
+        val id = (tagList.maxOfOrNull { it.id } ?: -1) + 1
+        saveTagList(tagList + Tag(id, name.trim().take(24).ifEmpty { "Etiket" }, color)); return id
+    }
+    fun updateTag(id: Int, name: String, color: Int) {
+        saveTagList(tagList.map { if (it.id == id) it.copy(name = name.trim().take(24).ifEmpty { it.name }, color = color) else it })
+    }
+    /** Etiketi siler ve tüm öğelerden kaldırır (dosyalara dokunmaz). */
+    fun deleteTag(id: Int) {
+        saveTagList(tagList.filter { it.id != id })
+        storeTags(tags.mapValues { it.value - id })
     }
 
     /** Taşınan öğenin (ve klasörse içindekilerin) favori ve etiketleri yeni yolu izler. */

@@ -124,6 +124,7 @@ fun Modifier.warmShadow(radius: Dp, shape: Shape, alpha: Float = 0.10f): Modifie
 
 fun Modifier.frost(radius: Dp, tint: Color, fallback: Color): Modifier = frost(RoundedCornerShape(radius), tint, fallback)
 
-/** Etiket renkleri (sıra TAG_NAMES ile aynı): kırmızı, mavi, yeşil, turuncu, pembe. */
-val TagColors: List<Color> get() = if (C.dark) listOf(Color(0xFFE88A80), Color(0xFF8FB4E0), Color(0xFF8FC29C), Color(0xFFD9B36A), Color(0xFFE09ABB))
-    else listOf(Color(0xFFC0392B), Color(0xFF3D5F8A), Color(0xFF3F6B4A), Color(0xFFC77A1E), Color(0xFFA0457A))
+/** Etiket renk paleti: kırmızı, mavi, yeşil, turuncu, pembe, turkuaz, mor, gri. */
+val TagColors: List<Color> get() = if (C.dark) listOf(Color(0xFFE88A80), Color(0xFF8FB4E0), Color(0xFF8FC29C), Color(0xFFD9B36A), Color(0xFFE09ABB), Color(0xFF7CC4C4), Color(0xFFB99AD9), Color(0xFFA8A297))
+    else listOf(Color(0xFFC0392B), Color(0xFF3D5F8A), Color(0xFF3F6B4A), Color(0xFFC77A1E), Color(0xFFA0457A), Color(0xFF2F6F6F), Color(0xFF6B4A8A), Color(0xFF6B665D))
+fun tagColor(i: Int): Color = TagColors[i.mod(TagColors.size)]

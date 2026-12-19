@@ -395,3 +395,73 @@ fun SlideIn(key: Any, depth: Int, content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value; translationX = (1f - a.value) * px * dir }) { content() }
     }
 }
+
+
+/** Etiket oluşturma/düzenleme penceresi: ad, renk ve (düzenlerken) Sil. */
+@Composable
+fun TagDialog(title: String, name: String, color: Int, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onSave: (String, Int) -> Unit) {
+    var value by remember { mutableStateOf(TextFieldValue(name, TextRange(name.length))) }
+    var col by remember { mutableStateOf(color) }
+    val focus = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().warmShadow(24.dp, RoundedCornerShape(28.dp), 0.18f).glass(28.dp, fill = C.dialog, line = C.glassLine).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(title, style = T.h2.copy(fontSize = T.h2.fontSize * 19 / 16))
+            Box(Modifier.fillMaxWidth().height(52.dp).glass(16.dp, fill = C.bg).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.text.isEmpty()) Text("Etiket adı", style = T.body.copy(color = C.muted, fontSize = T.body.fontSize * 16 / 15))
+                BasicTextField(
+                    value, { value = it }, singleLine = true,
+                    textStyle = T.body.copy(fontSize = T.body.fontSize * 16 / 15),
+                    cursorBrush = SolidColor(C.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (value.text.isNotBlank()) onSave(value.text, col) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TagColors.indices.forEach { i ->
+                    val on = i == col
+                    val ring by androidx.compose.animation.animateColorAsState(if (on) C.text else Color.Transparent, androidx.compose.animation.core.tween(200, easing = RafEase), label = "renk")
+                    Box(Modifier.size(32.dp).border(2.dp, ring, RoundedCornerShape(16.dp)).padding(4.dp).background(tagColor(i), RoundedCornerShape(12.dp)).tap(12.dp) { col = i })
+                }
+            }
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (onDelete != null) Box(Modifier.height(50.dp).glass(16.dp).tap(16.dp, onDelete).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Glyph(Ic.trash, C.danger, size = 20.dp)
+                }
+                Box(Modifier.weight(1f).height(50.dp).glass(16.dp).tap(16.dp, onDismiss), contentAlignment = Alignment.Center) { Text("Vazgeç", style = T.bodyM) }
+                Box(
+                    Modifier.weight(1f).height(50.dp).background(if (value.text.isBlank()) C.fillDark else C.ink, RoundedCornerShape(16.dp))
+                        .tap(16.dp) { if (value.text.isNotBlank()) onSave(value.text, col) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Kaydet", style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold)) }
+            }
+        }
+    }
+}
+
+/** Etiket hapı: renk noktası, ad ve isteğe bağlı sayı. */
+@Composable
+fun TagChip(name: String, color: Color, count: Int? = null, on: Boolean = false, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val fill by androidx.compose.animation.animateColorAsState(if (on) C.accentSoft else C.glass, androidx.compose.animation.core.tween(200, easing = RafEase), label = "hap")
+    Row(
+        Modifier.height(36.dp).glass(18.dp, fill = fill, line = if (on) color else C.glassLine).tapLong(18.dp, onLong, onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(4.dp)))
+        Text(name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
+        if (count != null) Text("$count", style = T.tiny)
+    }
+}
+
+/** "+ Yeni etiket" hapı. */
+@Composable
+fun NewTagChip(onClick: () -> Unit) {
+    Row(
+        Modifier.height(36.dp).border(1.dp, C.glassLine, RoundedCornerShape(18.dp)).tap(18.dp, onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Glyph("M12 5v14M5 12h14", C.accent, size = 16.dp, stroke = 2f)
+        Text("Yeni etiket", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = C.accent))
+    }
+}

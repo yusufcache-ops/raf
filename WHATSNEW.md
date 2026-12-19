@@ -1,4 +1,3 @@
-- Bölünmüş APK paketleri (.apks, .xapk, .apkm) de Raf içinden yükleniyor
-- Izgara görünümü ve Animasyonlar ayarı kaldırıldı
-- Animasyonlar her yerde akıcı: alt panel değişimi, önizleme açılışı, alt ekranlara ileri/geri geçiş, seçim işaretleri, anahtarlar, liste öğelerinin yer değiştirmesi, dokunma tepkisi
-- Temizlik: kullanılmayan bulanıklık kütüphanesi ve eski kodlar kaldırıldı (APK küçüldü)
+- Etiketler serbest: "Yeni etiket" ile ad ve renk seçip istediğin kadar etiket oluştur
+- Ana sayfada bir etikete basılı tut ya da Ayarlar > Etiketler'den adını, rengini değiştir veya sil
+- Dosyanın ⋮ panelinden de yeni etiket oluşturup hemen o dosyaya verebilirsin
