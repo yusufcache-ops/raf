@@ -64,11 +64,11 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
-    AnimatedVisibility(entry != null, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(entry != null, enter = fadeIn(androidx.compose.animation.core.tween(300)), exit = fadeOut(androidx.compose.animation.core.tween(220))) {
         Box(Modifier.fillMaxSize().background(C.scrim).clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(entry != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+        AnimatedVisibility(entry != null, enter = slideInVertically(androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))) { it }, exit = slideOutVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { it }) {
             if (e == null) return@AnimatedVisibility
             Column(
                 Modifier.fillMaxWidth()

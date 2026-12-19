@@ -1,5 +1,6 @@
 package com.lexi.raf.ui
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,7 +38,7 @@ fun TrashScreen(items: List<Trash.Item>?, onBack: () -> Unit, onEmpty: () -> Uni
                 items(items, key = { it.dir.path + it.id }) { t ->
                     val dir = t.file.isDirectory
                     val where = t.orig.substringBeforeLast('/').substringAfterLast("/0/", "").ifBlank { "Dahili depolama" }
-                    ItemRow(dir, if (dir) "" else extOf(t.name), t.name, "${if (dir) "Klasör" else sizeText(t.file.length())} · $where · ${dateText(t.time)}", onMore = { onItem(t) }) { onItem(t) }
+                    Box(Modifier.animateItem(placementSpec = tween(300, easing = RafEase))) { ItemRow(dir, if (dir) "" else extOf(t.name), t.name, "${if (dir) "Klasör" else sizeText(t.file.length())} · $where · ${dateText(t.time)}", onMore = { onItem(t) }) { onItem(t) } }
                 }
             }
         }

@@ -1,3 +1,4 @@
-- Arama: "Dosya içinde"ye basınca diğer filtreler artık kaybolmuyor; içerik aramasında da tür filtresi çalışıyor
-- Klavye açılınca alt panel klavyenin üstüne çıkıyor, yazdığın görünüyor
-- APK yükleme sayfası
+- Bölünmüş APK paketleri (.apks, .xapk, .apkm) de Raf içinden yükleniyor
+- Izgara görünümü ve Animasyonlar ayarı kaldırıldı
+- Animasyonlar her yerde akıcı: alt panel değişimi, önizleme açılışı, alt ekranlara ileri/geri geçiş, seçim işaretleri, anahtarlar, liste öğelerinin yer değiştirmesi, dokunma tepkisi
+- Temizlik: kullanılmayan bulanıklık kütüphanesi ve eski kodlar kaldırıldı (APK küçüldü)

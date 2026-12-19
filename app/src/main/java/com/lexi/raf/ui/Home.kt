@@ -60,7 +60,6 @@ fun HomeScreen(
     onApps: () -> Unit,
     netCount: Int,
     onNet: () -> Unit,
-    onShare: () -> Unit,
     tagNames: List<String>,
     tagCounts: List<Int>,
     onTag: (Int) -> Unit,

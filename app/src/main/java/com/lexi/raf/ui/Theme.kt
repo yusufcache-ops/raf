@@ -18,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.staticCompositionLocalOf
-import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -114,8 +113,6 @@ fun Modifier.glass(radius: Dp, fill: Color = C.glass, line: Color = C.glassLine)
     return this.background(fill, s).border(1.dp, line, s)
 }
 
-/** Bulanıklığın kaynağı (ekran içeriği). Kaynağın kendi içinde null olur: orada düz cam kullanılır. */
-val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
 /** Yüzen yüzey: düz krem kart, ince kenar (bu temada bulanıklık yok). */
 fun Modifier.frost(shape: Shape, tint: Color, fallback: Color, line: Color? = C.glassLine): Modifier =

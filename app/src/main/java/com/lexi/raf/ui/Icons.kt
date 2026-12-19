@@ -118,7 +118,7 @@ object FileIc {
         "mp4", "mkv", "webm", "mov", "avi", "3gp" -> vid to vidC
         "mp3", "wav", "ogg", "m4a", "flac", "aac", "opus" -> aud to audC
         "zip", "rar", "7z", "tar", "gz", "xz", "bz2" -> zip to othC
-        "apk", "xapk", "apks" -> apk to othC
+        "apk", "xapk", "apks", "apkm" -> apk to othC
         else -> file to othC
     }
 

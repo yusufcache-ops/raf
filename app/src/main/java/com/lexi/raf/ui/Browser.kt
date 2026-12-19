@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import com.lexi.raf.data.Crumb
 import com.lexi.raf.data.Entry
 import com.lexi.raf.data.Sort
-import com.lexi.raf.data.gridMeta
 import com.lexi.raf.data.meta
 
 /** Klasör içeriğinin yüklenme durumu. */
@@ -62,11 +58,9 @@ fun BrowserScreen(
     crumbs: List<Crumb>,
     state: DirState,
     sort: Sort, sortRev: Boolean = false,
-    grid: Boolean,
     onBack: () -> Unit,
     onCrumb: (Crumb) -> Unit,
     onSort: () -> Unit,
-    onToggleView: () -> Unit,
     onOpen: (Entry) -> Unit,
     onAllow: () -> Unit,
     selected: Set<String>,
@@ -118,9 +112,6 @@ fun BrowserScreen(
                 Glyph(Ic.sort, C.soft, size = 20.dp)
                 Text("${sort.label} ${sort.arrow(sortRev)}", style = T.small.copy(color = C.soft, fontWeight = T.bodyM.fontWeight))
             }
-            Box(Modifier.size(44.dp).tap(22.dp, onToggleView), contentAlignment = Alignment.Center) {
-                Glyph(if (grid) Ic.list else Ic.grid, C.soft, size = 20.dp)
-            }
         }
 
         val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 180.dp)
@@ -143,37 +134,12 @@ fun BrowserScreen(
                 is DirState.Ready -> when {
                     state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, emptyText.first, emptyText.second)
                         else EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")
-                    grid -> LazyVerticalGrid(GridCells.Fixed(2), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(state.items, key = { it.file.path }) { e ->
-                            val on = e.file.path in selected
-                            Column(
-                                Modifier.fillMaxWidth().heightIn(min = 128.dp)
-                                    .glass(20.dp, fill = if (on) C.accentSoft else C.glass, line = if (on) C.accent else C.glassLine)
-                                    .tapLong(20.dp, { onLong(e) }) { onOpen(e) }.padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ItemBadge(e.isDir, e.ext, name = e.name, file = if (e.isDir) null else e.file)
-                                    Box(Modifier.weight(1f))
-                                    if (selecting) CheckDot(on)
-                                    else Box(Modifier.size(44.dp).tap(22.dp) { onMore(e) }, contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
-                                }
-                                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(e.name, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(e.gridMeta(), style = T.tiny)
-                                        tagDots(e.file.path).forEach { Box(Modifier.size(7.dp).background(it, RoundedCornerShape(4.dp))) }
-                                    }
-                                }
-                            }
-                        }
-                    }
                     else -> LazyColumn(contentPadding = pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(state.items, key = { it.file.path }) { e ->
-                            ItemRow(
+                            Box(Modifier.animateItem(fadeInSpec = tween(220), placementSpec = tween(300, easing = RafEase), fadeOutSpec = tween(180))) { ItemRow(
                                 e.isDir, e.ext, e.name, e.meta(), selecting = selecting, selected = e.file.path in selected,
                                 onLong = { onLong(e) }, onMore = { onMore(e) }, dots = tagDots(e.file.path), file = if (e.isDir) null else e.file,
-                            ) { onOpen(e) }
+                            ) { onOpen(e) } }
                         }
                     }
                 }

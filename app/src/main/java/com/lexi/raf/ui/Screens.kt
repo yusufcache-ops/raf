@@ -405,10 +405,10 @@ fun ApkSheet(file: java.io.File?, info: com.lexi.raf.update.ApkInstaller.Info?, 
     BottomSheetShell(file != null, onClose = onClose) {
         if (f == null) return@BottomSheetShell
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ItemBadge(false, "APK", size = 56.dp, name = f.name, file = f)
+            ItemBadge(false, "APK", size = 56.dp, name = f.name, file = f.takeIf { it.extension.equals("apk", true) })
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(info?.label ?: f.name, style = T.h1s.copy(fontSize = 20.sp), maxLines = 2)
-                Text(listOfNotNull(info?.version?.let { "Sürüm $it" }, sizeText(f.length())).joinToString(" · "), style = T.small)
+                Text(listOfNotNull(info?.version?.let { "Sürüm $it" }, sizeText(f.length()), info?.parts?.takeIf { it > 1 }?.let { "$it parça" }).joinToString(" · "), style = T.small)
             }
         }
         if (info != null) Column(Modifier.fillMaxWidth().glass(18.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -421,7 +421,7 @@ fun ApkSheet(file: java.io.File?, info: com.lexi.raf.update.ApkInstaller.Info?, 
                 },
                 style = T.body,
             )
-        } else Text("Bu APK okunamadı; bozuk ya da bölünmüş (split) bir paket olabilir.", style = T.small.copy(color = C.danger))
+        } else Text("Bu paket okunamadı; bozuk ya da şifreli olabilir.", style = T.small.copy(color = C.danger))
         if (busy) Text("Yükleniyor… Açılan sistem penceresinden onayla.", style = T.small)
         else if (info != null) AccentButton(if (info.installed == null) "Yükle" else "Güncelle", onInstall, Modifier.fillMaxWidth(), height = 52.dp)
         Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onOpenWith), contentAlignment = Alignment.Center) { Text("Birlikte aç", style = T.bodyM) }

@@ -50,17 +50,7 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
                 }
             }
             Divider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Varsayılan görünüm", style = T.bodyM, modifier = Modifier.weight(1f))
-                Row(Modifier.background(C.fill, RoundedCornerShape(16.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Segment("Liste", !prefs.grid) { prefs.updateGrid(false) }
-                    Segment("Izgara", prefs.grid) { prefs.updateGrid(true) }
-                }
-            }
-            Divider()
             NavRow("Sıralama", "${prefs.sort.label} ${prefs.sort.arrow(prefs.sortRev)}", onSort)
-            Divider()
-            Switch("Animasyonlar", "Geçişler ve dokunma efektleri", prefs.anim) { prefs.updateAnim(!prefs.anim) }
         }
 
         SectionTitle("Dosyalar")
@@ -143,13 +133,14 @@ private fun NavRow(label: String, value: String, onClick: () -> Unit) {
 
 @Composable
 fun Switch(label: String, sub: String, on: Boolean, onClick: () -> Unit) {
-    val knob by animateDpAsState(if (on) 20.dp else 0.dp, label = "knob")
+    val knob by animateDpAsState(if (on) 20.dp else 0.dp, androidx.compose.animation.core.tween(250, easing = RafEase), label = "knob")
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).tap(0.dp, onClick), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(label, style = T.bodyM)
             Text(sub, style = T.small)
         }
-        Box(Modifier.width(52.dp).height(32.dp).background(if (on) C.accent else C.fillDark, RoundedCornerShape(16.dp)).padding(4.dp)) {
+        val rail by androidx.compose.animation.animateColorAsState(if (on) C.accent else C.fillDark, androidx.compose.animation.core.tween(250, easing = RafEase), label = "ray")
+        Box(Modifier.width(52.dp).height(32.dp).background(rail, RoundedCornerShape(16.dp)).padding(4.dp)) {
             Box(Modifier.offset(x = knob).size(24.dp).background(C.knob, RoundedCornerShape(12.dp)))
         }
     }

@@ -23,7 +23,6 @@ import com.lexi.raf.data.sortEntries
 import com.lexi.raf.ui.StorageScreen
 import com.lexi.raf.ui.ViewerScreen
 import com.lexi.raf.ui.AppsScreen
-import com.lexi.raf.ui.LocalHaze
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -31,8 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
 import com.lexi.raf.ui.NetScreen
 import com.lexi.raf.ui.NetFormDialog
 import com.lexi.raf.ui.RemoteScreen
@@ -43,7 +40,6 @@ import com.lexi.raf.data.PreviewKind
 import com.lexi.raf.data.RandomSource
 import com.lexi.raf.ui.StreamScreen
 import com.lexi.raf.ui.ArchiveScreen
-import com.lexi.raf.ui.ShareScreen
 import com.lexi.raf.ui.CleanScreen
 import com.lexi.raf.ui.CleanResult
 import com.lexi.raf.ui.Fact
@@ -84,7 +80,6 @@ import com.lexi.raf.ui.AppDialog
 import com.lexi.raf.ui.BarAction
 import com.lexi.raf.ui.DetailActions
 import com.lexi.raf.ui.DetailSheet
-import com.lexi.raf.ui.Fab
 import com.lexi.raf.ui.Ic
 import com.lexi.raf.ui.JobCard
 import com.lexi.raf.ui.PasteBar
@@ -128,6 +123,12 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.SlideIn
+import com.lexi.raf.ui.PopIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideOutVertically
 import com.lexi.raf.ui.ApkSheet
 import com.lexi.raf.update.ApkInstaller
 import com.lexi.raf.ui.C
@@ -190,8 +191,7 @@ open class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bar, bar)
             }
             RafTheme {
-                val haze = remember { HazeState() }
-                CompositionLocalProvider(LocalHaze provides haze) {
+                run {
                     Backdrop {
                         if (hasAccess) App(
                             prefs, resumeTick, ::openAccessSettings,
@@ -298,7 +298,6 @@ private fun App(
     var apkBusy by remember { mutableStateOf(false) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
     var tagOpen by rememberSaveable { mutableStateOf<Int?>(null) }
-    var shareOpen by rememberSaveable { mutableStateOf(false) }
     var inside by rememberSaveable { mutableStateOf(false) }
     var contentStatus by remember { mutableStateOf<String?>(null) }
     var appsOpen by rememberSaveable { mutableStateOf(false) }
@@ -482,7 +481,7 @@ private fun App(
                 pick.multiple -> selected = if (f.path in selected) selected - f.path else selected + f.path
                 else -> onPicked(listOf(f))
             }
-            f.extension.lowercase() == "apk" -> { apkFile = f; apkInfo = null; scope.launch { apkInfo = withContext(Dispatchers.IO) { ApkInstaller.info(ctx, f) } } }
+            f.extension.lowercase() == "apk" || ApkInstaller.isBundle(f) -> { apkFile = f; apkInfo = null; scope.launch { apkInfo = withContext(Dispatchers.IO) { runCatching { ApkInstaller.info(ctx, f) }.getOrNull() } } }
             f.extension.lowercase() in Ops.archiveExts -> arcs = arcs + f
             previewKind(f.name) == PreviewKind.IMAGE -> {
                 // Aynı klasördeki resimler arasında kaydırarak geçilebilsin
@@ -593,7 +592,6 @@ private fun App(
             selected.isNotEmpty() -> selected = emptySet()
             tab == Tab.SETTINGS && trashOpen -> trashOpen = false
             tab == Tab.SETTINGS && netOpen -> { if (netConn != null) netConn = null else netOpen = false }
-            tab == Tab.HOME && shareOpen -> shareOpen = false
             tab == Tab.HOME && cleanOpen -> { cleanOpen = false; cleanSel = emptySet() }
             tagsSheet -> tagsSheet = false
             tab == Tab.SETTINGS && appsOpen -> appsOpen = false
@@ -608,34 +606,27 @@ private fun App(
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || apkFile != null || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || shareOpen || createSheet || cleanOpen || tagsSheet) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || apkFile != null || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || createSheet || cleanOpen || tagsSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
     fun toggle(e: Entry) { selected = if (e.file.path in selected) selected - e.file.path else selected + e.file.path }
 
-    // Ekran içeriği bulanıklığın kaynağıdır; üstündeki çubuklar ve paneller onu bulanık gösterir
-    val haze = LocalHaze.current
-    // Alt menü görünürken içerik menünün üstünde biter (altından akmaz)
-    val navShown = !(tab == Tab.SETTINGS && netOpen && netConn != null) &&
-        !(tab == Tab.FILES && selected.isNotEmpty()) && !(tab == Tab.FILES && clip != null && category == null && !favOpen && tagOpen == null) &&
-        !(pick != null && tab == Tab.FILES) && !(save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null)
     val area = Modifier.fillMaxSize()
     Box(area) {
-    CompositionLocalProvider(LocalHaze provides null) {
-    // Sekme değişimi: 10 dp aşağıdan, ölçek 0,985, solarak (320 ms); Animasyonlar kapalıysa anında
+    run {
+    // Sekme değişimi: 10 dp aşağıdan, ölçek 0,985, solarak (320 ms)
     val ease = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
     AnimatedContent(
         tab, label = "sekme",
         transitionSpec = {
-            if (!prefs.anim) EnterTransition.None togetherWith ExitTransition.None
-            else (fadeIn(tween(320, easing = ease)) + slideInVertically(tween(320, easing = ease)) { (it * 0.012f).toInt().coerceAtLeast(24) } +
+            (fadeIn(tween(320, easing = ease)) + slideInVertically(tween(320, easing = ease)) { (it * 0.012f).toInt().coerceAtLeast(24) } +
                 scaleIn(tween(320, easing = ease), initialScale = 0.985f)) togetherWith fadeOut(tween(120))
         },
     ) { t ->
         when (t) {
-            Tab.HOME -> if (shareOpen) ShareScreen(internalRoot, onBack = { shareOpen = false }, onUploaded = { refresh++ })
-            else if (cleanOpen) CleanScreen(
+            Tab.HOME -> SlideIn(if (cleanOpen) "temizlik" else if (storageOpen) "depolama" else "ana", if (cleanOpen) 2 else if (storageOpen) 1 else 0) {
+            if (cleanOpen) CleanScreen(
                 cleanResult, cleanStatus, cleanSel, internalRoot.path,
                 trashCount = trashItems?.size ?: 0, trashSize = cleanTrashSize,
                 onBack = { cleanOpen = false; cleanSel = emptySet() },
@@ -663,26 +654,23 @@ private fun App(
                 onApps = { appsOpen = true },
                 netCount = prefs.nets.size,
                 onNet = { netOpen = true },
-                onShare = { shareOpen = true },
                 tagNames = prefs.tagNames,
                 tagCounts = TAG_NAMES.indices.map { prefs.pathsWith(it).size },
                 onTag = ::openTag,
                 onFile = { openAny(it) },
             )
+            }
             Tab.FILES -> BrowserScreen(
                 navKey = if (tagOpen != null) "#etiket$tagOpen" else if (favOpen) "#favori" else category?.let { "#" + it.name } ?: dir.path,
-                animate = prefs.anim,
                 tagDots = { path -> prefs.tags[path].orEmpty().sorted().map { TagColors[it] } },
                 title = if (tagOpen != null) prefs.tagNames[tagOpen!!] else if (favOpen) "Favoriler" else category?.label ?: if (dir.path == volRoot.path) vols.firstOrNull { it.root.path == dir.path }?.name ?: dir.name else dir.name,
                 crumbs = if (category != null || favOpen || tagOpen != null) emptyList() else crumbs(dir, vols),
                 emptyText = if (tagOpen != null) "Bu etikette öğe yok" to "Bir öğenin ⋮ panelinden etiket ekleyebilirsin." else if (favOpen) "Henüz favori yok" to "Bir öğenin ⋮ panelindeki yıldıza dokunarak ekleyebilirsin." else "Dosya bulunamadı" to "Bu türde dosya yok.",
                 state = dirState,
                 sort = prefs.sort, sortRev = prefs.sortRev,
-                grid = prefs.grid,
                 onBack = ::goBack,
                 onCrumb = { openDir(it.dir) },
                 onSort = { sortSheet = true },
-                onToggleView = { prefs.updateGrid(!prefs.grid) },
                 onOpen = { e ->
                     when {
                         selected.isNotEmpty() -> toggle(e)
@@ -708,7 +696,8 @@ private fun App(
                 onMore = { detail = it },
                 inside = inside, onInside = { inside = it }, status = contentStatus,
             )
-            Tab.SETTINGS -> if (netOpen) {
+            Tab.SETTINGS -> SlideIn(if (netOpen) (if (netConn != null) "uzak" else "ag") else if (appsOpen) "uygulamalar" else if (trashOpen) "cop" else "ayarlar", if (netOpen && netConn != null) 2 else if (netOpen || appsOpen || trashOpen) 1 else 0) {
+            if (netOpen) {
                 val nc = netConn
                 if (nc == null) NetScreen(
                     prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it },
@@ -762,6 +751,7 @@ private fun App(
                         withContext(Dispatchers.Main) { openDir(d); say("${d.name} klasörü oluşturuldu: önce BENİ OKU.txt'ye bak") }
                     }
                 })
+            }
         }
     }
 
@@ -769,9 +759,27 @@ private fun App(
     }
 
     val c = clip
-    when {
-        tab == Tab.SETTINGS && netOpen && netConn != null -> {}
-        tab == Tab.FILES && selected.isNotEmpty() -> {
+    // Alt panel türü; değişince yeni panel aşağıdan kayarak gelir
+    val panelMode = when {
+        tab == Tab.SETTINGS && netOpen && netConn != null -> 0
+        tab == Tab.FILES && selected.isNotEmpty() -> 1
+        tab == Tab.FILES && c != null && category == null && !favOpen && tagOpen == null -> 2
+        pick != null && tab == Tab.FILES -> 3
+        save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null -> 4
+        else -> 5
+    }
+    val panelEase = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+    val panelShift = with(LocalDensity.current) { 48.dp.roundToPx() }
+    AnimatedContent(
+        panelMode, label = "panel", modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            (fadeIn(tween(220)) + slideInVertically(tween(340, easing = panelEase)) { panelShift }) togetherWith
+                (fadeOut(tween(150)) + slideOutVertically(tween(220)) { panelShift })
+        },
+    ) { m ->
+    when (m) {
+        0 -> {}
+        1 -> {
             val sf = selectedFiles()
             val oneArc = sf.singleOrNull()?.let { it.isFile && it.extension.lowercase() in Ops.archiveExts } == true
             SelectPanel(
@@ -789,18 +797,18 @@ private fun App(
                 ),
             )
         }
-        tab == Tab.FILES && c != null && category == null && !favOpen && tagOpen == null -> PasteBar(
-            text = "${c.files.size} öğe ${if (c.move) "taşınacak" else "kopyalanacak"}",
-            confirm = if (c.move) "Buraya taşı" else "Yapıştır",
+        2 -> PasteBar(
+            text = "${c?.files?.size ?: 0} öğe ${if (c?.move == true) "taşınacak" else "kopyalanacak"}",
+            confirm = if (c?.move == true) "Buraya taşı" else "Yapıştır",
             onCancel = { clip = null },
             onPaste = ::startPaste,
         )
-        pick != null && tab == Tab.FILES -> {
+        3 -> if (pick != null) {
             val chosen = selected.map(::File).filter { it.isFile }
             if (pick.multiple && chosen.isNotEmpty()) PasteBar("${chosen.size} dosya seçildi", "Seç", onCancel = { selected = emptySet() }) { onPicked(chosen) }
             else PasteBar(if (pick.multiple) "Dosyaları seç" else "Bir dosya seç", "Vazgeç", onCancel = onCancel, onPaste = onCancel)
         }
-        save != null && tab == Tab.FILES && category == null && !favOpen && tagOpen == null -> PasteBar(
+        4 -> if (save != null) PasteBar(
             text = "${save.count} öğe kaydedilecek", confirm = "Buraya kaydet", onCancel = onCancel,
         ) {
             val dest = dir
@@ -834,8 +842,7 @@ private fun App(
             onSearch = { tab = Tab.SEARCH }, onSubmit = { prefs.addHistory(query) },
         )
     }
-
-
+    }
 
     JobCard(Jobs.text, Jobs.progress)
     Toast(toast) { toast?.undo?.invoke() }
@@ -1072,7 +1079,7 @@ private fun App(
     arcs.lastOrNull()?.let { a ->
         // Önbellekteki (ağdan ya da başka arşivden gelen) arşivler İndirilenler/Raf'a, diğerleri kendi klasörüne çıkar
         val destParent = if (a.path.startsWith(ctx.cacheDir.path)) File(internalRoot, "Download/Raf") else a.parentFile ?: File(internalRoot, "Download/Raf")
-        key(a.path) {
+        key(a.path) { PopIn {
             ArchiveScreen(
                 archive = a, password = arcPw[a.path], backEnabled = viewer == null && stream == null,
                 onPassword = { wrong -> dialog = Dlg.ArcPassword(a, wrong, null) },
@@ -1099,25 +1106,34 @@ private fun App(
                     }
                 },
             )
-        }
+        } }
     }
 
-    stream?.let { s ->
+    stream?.let { s -> key(s.path) { PopIn {
         StreamScreen(s.name, s.size, s.video, onBack = { stream = null }, open = {
             val fs = openFs(s.conn)
             val r = try { fs.random(s.path) ?: throw IOException("Bu bağlantıda doğrudan oynatma yok") } catch (e: Exception) { runCatching { fs.close() }; throw e }
             object : RandomSource by r { override fun close() { r.close(); runCatching { fs.close() } } }
         })
-    }
+    } } }
 
-    viewer?.let { f ->
-        key(f.path) {
-            ViewerScreen(
-                f, gallery, onBack = { viewer = null },
-                onShare = { x -> shareFiles(ctx, listOf(x))?.let { say(it) } },
-                onOpenWith = { x -> openFile(ctx, x, chooser = true)?.let { say(it) } },
-                onSaved = { refresh++ },
-            )
+    // Önizleme: yumuşakça büyüyerek açılır, solarak kapanır
+    var lastViewer by remember { mutableStateOf<File?>(null) }
+    if (viewer != null) lastViewer = viewer
+    AnimatedVisibility(
+        viewer != null,
+        enter = fadeIn(tween(240)) + scaleIn(tween(320, easing = panelEase), initialScale = 0.96f),
+        exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.98f),
+    ) {
+        lastViewer?.let { f ->
+            key(f.path) {
+                ViewerScreen(
+                    f, gallery, onBack = { viewer = null },
+                    onShare = { x -> shareFiles(ctx, listOf(x))?.let { say(it) } },
+                    onOpenWith = { x -> openFile(ctx, x, chooser = true)?.let { say(it) } },
+                    onSaved = { refresh++ },
+                )
+            }
         }
     }
 

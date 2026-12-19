@@ -10,7 +10,6 @@ import org.json.JSONArray
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("raf", Context.MODE_PRIVATE)
 
-    var grid by mutableStateOf(sp.getBoolean("grid", false)); private set
     var sort by mutableStateOf(runCatching { Sort.valueOf(sp.getString("sort", null) ?: "") }.getOrDefault(Sort.NAME)); private set
     var showHidden by mutableStateOf(sp.getBoolean("hidden", false)); private set
 
@@ -19,8 +18,6 @@ class Prefs(ctx: Context) {
     /** 0 Sistemi izle, 1 Açık, 2 Koyu. */
     var theme by mutableStateOf(sp.getInt("theme", 0)); private set
     fun updateTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
-    var anim by mutableStateOf(sp.getBoolean("anim", true)); private set
-    fun updateAnim(v: Boolean) { anim = v; sp.edit().putBoolean("anim", v).apply() }
 
     var history by mutableStateOf(sp.getString("hist", "")!!.split('\n').filter { it.isNotBlank() }); private set
     fun addHistory(q: String) {
@@ -78,7 +75,6 @@ class Prefs(ctx: Context) {
         if (tags.keys.any { map(it) != it }) storeTags(tags.mapKeys { map(it.key) })
     }
 
-    fun updateGrid(v: Boolean) { grid = v; sp.edit().putBoolean("grid", v).apply() }
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     /** Sıralama yönü ters mi (aynı ölçüte tekrar dokununca çevrilir). */
     var sortRev by mutableStateOf(sp.getBoolean("sortRev", false)); private set

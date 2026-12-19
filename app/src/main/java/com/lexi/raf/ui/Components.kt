@@ -1,5 +1,6 @@
 package com.lexi.raf.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,7 +70,9 @@ fun Modifier.tap(radius: Dp, onClick: () -> Unit): Modifier = this.then(Modifier
 private fun Modifier.composedTap(onClick: () -> Unit): Modifier = composed {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    this.scale(if (pressed) 0.96f else 1f).clickable(interactionSource = src, indication = null, onClick = onClick)
+    val sc by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.96f else 1f, androidx.compose.animation.core.tween(200, easing = RafEase), label = "dokun")
+    val al by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.85f else 1f, androidx.compose.animation.core.tween(200, easing = RafEase), label = "dokunA")
+    this.graphicsLayer { scaleX = sc; scaleY = sc; alpha = al }.clickable(interactionSource = src, indication = null, onClick = onClick)
 }
 
 /** Yuvarlak cam düğme (geri, ara). */
@@ -97,18 +100,21 @@ fun Modifier.tapLong(radius: Dp, onLong: (() -> Unit)?, onClick: () -> Unit): Mo
     composed {
         val src = remember { MutableInteractionSource() }
         val pressed by src.collectIsPressedAsState()
-        this.scale(if (pressed) 0.97f else 1f).combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = onClick)
+        val sc by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.tween(200, easing = RafEase), label = "uzun")
+        this.graphicsLayer { scaleX = sc; scaleY = sc }.combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = onClick)
     }
 )
 
 /** Seçim dairesi. */
 @Composable
 fun CheckDot(on: Boolean) {
+    val fill by androidx.compose.animation.animateColorAsState(if (on) C.accent else Color.Transparent, androidx.compose.animation.core.tween(200, easing = RafEase), label = "onay")
+    val line by androidx.compose.animation.animateColorAsState(if (on) C.accent else C.checkOff, androidx.compose.animation.core.tween(200, easing = RafEase), label = "onayK")
+    val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.4f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 700f), label = "onayS")
     Box(
-        Modifier.size(24.dp).background(if (on) C.accent else Color.Transparent, RoundedCornerShape(12.dp))
-            .border(2.dp, if (on) C.accent else C.checkOff, RoundedCornerShape(12.dp)),
+        Modifier.size(24.dp).background(fill, RoundedCornerShape(12.dp)).border(2.dp, line, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
-    ) { if (on) Glyph(Ic.check, C.onAccent, size = 16.dp, stroke = 2.6f) }
+    ) { if (on) Glyph(Ic.check, C.onAccent, size = 16.dp, stroke = 2.6f, modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc }) }
 }
 
 /** Liste satırı: rozet, ad ve alt satır; seçim modunda daire, değilse "⋮" düğmesi. */
@@ -119,7 +125,7 @@ fun ItemRow(
     onLong: (() -> Unit)? = null, onMore: (() -> Unit)? = null, dots: List<Color> = emptyList(), file: java.io.File? = null, onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().background(if (selected) C.accentSoft else Color.Transparent, RoundedCornerShape(18.dp)),
+        Modifier.fillMaxWidth().background(rowBg(selected), RoundedCornerShape(18.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -141,6 +147,12 @@ fun ItemRow(
             Box(Modifier.size(44.dp).tap(22.dp, onMore), contentAlignment = Alignment.Center) { Glyph(Ic.more, C.muted, stroke = 2.6f) }
         }
     }
+}
+
+@Composable
+private fun rowBg(selected: Boolean): Color {
+    val c by androidx.compose.animation.animateColorAsState(if (selected) C.accentSoft else Color.Transparent, androidx.compose.animation.core.tween(220, easing = RafEase), label = "satir")
+    return c
 }
 
 /** Boş ya da hata durumu. */
@@ -175,11 +187,11 @@ data class SheetOption(val label: String, val sub: String, val on: Boolean, val 
 
 @Composable
 fun OptionSheet(visible: Boolean, title: String, options: List<SheetOption>, onClose: () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(visible, enter = fadeIn(androidx.compose.animation.core.tween(300)), exit = fadeOut(androidx.compose.animation.core.tween(220))) {
         Box(Modifier.fillMaxSize().background(C.scrim).clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(visible, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+        AnimatedVisibility(visible, enter = slideInVertically(androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))) { it }, exit = slideOutVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { it }) {
             Column(
                 Modifier.fillMaxWidth()
                     .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = C.sheet, fallback = C.sheet, line = null)
@@ -332,16 +344,6 @@ fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () ->
     }
 }
 
-/** Sağ altta "yeni klasör" düğmesi. */
-@Composable
-fun Fab(onClick: () -> Unit) {
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(end = 20.dp, bottom = 84.dp), contentAlignment = Alignment.BottomEnd) {
-        Box(Modifier.size(56.dp).shadow(16.dp, RoundedCornerShape(20.dp)).background(C.accent, RoundedCornerShape(20.dp)).tap(20.dp, onClick), contentAlignment = Alignment.Center) {
-            Glyph("M12 5v14M5 12h14", C.onAccent, stroke = 2.2f)
-        }
-    }
-}
-
 /** Başlık satırı: geri düğmesi ve başlık. */
 @Composable
 fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
@@ -353,5 +355,33 @@ fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit =
         RoundButton(Ic.back, onBack)
         Text(title, style = T.h1s, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         trailing()
+    }
+}
+
+
+/** Tasarımdaki ortak eğri: cubic-bezier(0.2, 0.8, 0.2, 1). */
+val RafEase = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+
+/** İlk görünüşte yumuşakça belirir ve hafifçe büyür (tam ekran katmanlar için). */
+@Composable
+fun PopIn(content: @Composable () -> Unit) {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, androidx.compose.animation.core.tween(300, easing = RafEase)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value; val sc = 0.96f + 0.04f * a.value; scaleX = sc; scaleY = sc }) { content() }
+}
+
+/**
+ * Alt ekran değişiminde ileri/geri geçiş: [depth] artıyorsa 28 dp sağdan, azalıyorsa soldan, solarak (380 ms).
+ * [key] değişmedikçe içerik yeniden canlandırılmaz.
+ */
+@Composable
+fun SlideIn(key: Any, depth: Int, content: @Composable () -> Unit) {
+    val last = remember { intArrayOf(depth) }
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    androidx.compose.runtime.key(key) {
+        val dir = remember { if (depth >= last[0]) 1f else -1f }
+        val a = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) { last[0] = depth; a.animateTo(1f, androidx.compose.animation.core.tween(380, easing = RafEase)) }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value; translationX = (1f - a.value) * px * dir }) { content() }
     }
 }

@@ -65,7 +65,6 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("dev.chrisbanes.haze:haze:1.1.1")     // gerçek cam bulanıklığı
     implementation("com.hierynomus:smbj:0.13.0")        // SMB2/3 (Windows paylaşımları)
     implementation("commons-net:commons-net:3.11.1")    // FTP
     implementation("com.rapid7.client:dcerpc:0.12.13")  // SMB paylaşım listesi
