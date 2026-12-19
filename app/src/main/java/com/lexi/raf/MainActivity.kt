@@ -120,6 +120,8 @@ import com.lexi.raf.ui.BrowserScreen
 import com.lexi.raf.ui.DirState
 import com.lexi.raf.ui.HomeScreen
 import com.lexi.raf.ui.NavPanel
+import com.lexi.raf.ui.SendSheet
+import com.lexi.raf.data.SendShare
 import com.lexi.raf.ui.tagColor
 import com.lexi.raf.ui.TagDialog
 import com.lexi.raf.ui.SlideIn
@@ -396,6 +398,33 @@ private fun App(
             val sv = server; if (sv != null) kotlin.concurrent.thread { sv.close() }
         }
     }
+    // Wi-Fi ile gönderme: seçilen dosyalar için tek kullanımlık adres ve QR
+    var sendFiles by remember { mutableStateOf<List<File>?>(null) }
+    var sendAddr by remember { mutableStateOf<String?>(null) }
+    var sendErr by remember { mutableStateOf<String?>(null) }
+    var sendCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(sendFiles) {
+        sendAddr = null; sendErr = null; sendCount = 0
+        val fs = sendFiles ?: return@LaunchedEffect
+        var server: SendShare? = null
+        try {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ip = WebShare.localIp() ?: return@runCatching null
+                    val sv = runCatching { SendShare(fs, WebShare.newToken(), 8090) }.getOrElse { SendShare(fs, WebShare.newToken(), 0) }
+                    server = sv
+                    "http://$ip:${sv.port}/${sv.token}"
+                }
+            }
+            r.onSuccess { if (it == null) sendErr = "Wi-Fi'a bağlı değilsin. Telefonu karşı cihazla aynı ağa bağla ya da hotspot aç." else sendAddr = it }
+                .onFailure { sendErr = "Başlatılamadı: ${it.message ?: "bilinmeyen hata"}" }
+            shareView.keepScreenOn = true
+            while (true) { delay(800); sendCount = server?.downloads ?: 0 }
+        } finally {
+            shareView.keepScreenOn = shareOn
+            val sv = server; if (sv != null) kotlin.concurrent.thread { sv.close() }
+        }
+    }
     val dir = dirPath?.let(::File) ?: internalRoot
     fun volRootOf(f: File) = vols.firstOrNull { f.path == it.root.path || f.path.startsWith(it.root.path + "/") }?.root ?: internalRoot
     val volRoot = volRootOf(dir)
@@ -578,6 +607,7 @@ private fun App(
         when {
             stream != null -> stream = null
             apkFile != null -> { if (!apkBusy) apkFile = null }
+            sendFiles != null -> sendFiles = null
             viewer != null -> viewer = null
             arcs.isNotEmpty() -> arcs = arcs.dropLast(1)
             detail != null -> detail = null
@@ -605,7 +635,7 @@ private fun App(
             else -> tab = Tab.HOME
         }
     }
-    BackHandler(enabled = tab != Tab.HOME || apkFile != null || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || createSheet || cleanOpen || tagsSheet) { goBack() }
+    BackHandler(enabled = tab != Tab.HOME || apkFile != null || sendFiles != null || sortSheet || detail != null || clashAsk != null || selected.isNotEmpty() || trashMenu != null || storageOpen || viewer != null || appsOpen || appMenu != null || netOpen || netMenu != null || arcs.isNotEmpty() || moreSheet || createSheet || cleanOpen || tagsSheet) { goBack() }
 
     val readyItems = (dirState as? DirState.Ready)?.items.orEmpty()
     val selectedFiles = { readyItems.filter { it.file.path in selected }.map { it.file } }
@@ -850,6 +880,7 @@ private fun App(
     val oneArchive = picked.singleOrNull()?.let { it.isFile && it.extension.lowercase() in Ops.archiveExts } == true
     OptionSheet(moreSheet, if (picked.size == 1) picked[0].name else "${picked.size} öğe", listOf(
         SheetOption("Paylaş", "Başka bir uygulamaya gönder", false) { moreSheet = false; shareFiles(ctx, picked)?.let(::say) },
+        SheetOption("Wi-Fi ile gönder", "Aynı ağdaki cihaz tarayıcıdan ya da QR ile indirir", false) { moreSheet = false; val fs = picked.filter { it.isFile }; if (fs.isEmpty()) say("Klasörler gönderilemez; içindeki dosyaları seç") else { selected = emptySet(); sendFiles = fs } },
         SheetOption(if (oneArchive) "Buraya çıkar" else "ZIP olarak sıkıştır", if (oneArchive) "Arşivin adıyla yeni bir klasöre" else "Bu klasörde yeni bir arşiv oluşturur", false) { moreSheet = false; zipOrUnzip(picked) },
         SheetOption("Yeniden adlandır", if (picked.size > 1) "Sırayla numaralanır: Ad 001, Ad 002 …" else "Yeni bir ad ver", false) {
             moreSheet = false; selected = emptySet()
@@ -946,6 +977,7 @@ private fun App(
             openWith = { d?.let { e -> openFile(ctx, e.file, chooser = true)?.let(::say) } },
             zip = { d?.let { zipOrUnzip(listOf(it.file)) } },
             share = { d?.let { shareFiles(ctx, listOf(it.file))?.let(::say) } },
+            wifiSend = { d?.let { e -> if (e.isDir) say("Klasörler gönderilemez") else { detail = null; sendFiles = listOf(e.file) } } },
             shortcut = { d?.let { e -> detail = null; say(pinShortcut(ctx, e.file)) } },
             copy = { d?.let { e -> detail = null; startClip(listOf(e.file), false) } },
             move = { d?.let { e -> detail = null; startClip(listOf(e.file), true) } },
@@ -1155,6 +1187,7 @@ private fun App(
         }
         onDispose { ApkInstaller.listener = null }
     }
+    SendSheet(sendFiles, sendAddr, sendErr, sendCount, onClose = { sendFiles = null })
     ApkSheet(
         apkFile, apkInfo, apkBusy,
         onInstall = {

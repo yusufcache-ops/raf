@@ -54,6 +54,7 @@ data class DetailActions(
     val rename: () -> Unit,
     val delete: () -> Unit,
     val shortcut: () -> Unit = {},
+    val wifiSend: () -> Unit = {},
     val copy: () -> Unit = {},
     val move: () -> Unit = {},
     val copyPath: () -> Unit = {},
@@ -118,6 +119,9 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                     Box(Modifier.weight(1f).height(48.dp).glass(16.dp).tap(16.dp, actions.shortcut), contentAlignment = Alignment.Center) {
                         Text("Ana ekrana ekle", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                     }
+                }
+                if (!e.isDir) Box(Modifier.fillMaxWidth().height(48.dp).glass(16.dp).tap(16.dp, actions.wifiSend), contentAlignment = Alignment.Center) {
+                    Text("Wi-Fi ile gönder (QR)", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(

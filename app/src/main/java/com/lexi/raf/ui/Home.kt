@@ -139,7 +139,6 @@ fun HomeScreen(
                 tags.forEach { t ->
                     TagChip(t.name, tagColor(t.color), tagCounts[t.id] ?: 0, onLong = { onEditTag(t.id) }) { onTag(t.id) }
                 }
-                NewTagChip(onNewTag)
             }
         }
     }

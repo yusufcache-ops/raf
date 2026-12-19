@@ -72,6 +72,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1") // 7Z açma
     implementation("net.lingala.zip4j:zip4j:2.11.5")    // şifreli ZIP açma
     implementation("org.tukaani:xz:1.10")               // 7Z içindeki LZMA
+    implementation("com.google.zxing:core:3.5.3")       // Wi-Fi ile gönderme için QR kod
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockftpserver:MockFtpServer:3.1.0") // FTP kodunu sahte sunucuya karşı dener; APK'ya girmez
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma

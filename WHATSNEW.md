@@ -1,2 +1,2 @@
-- Etiketler serbest: "Yeni etiket" ile ad ve renk seçip istediğin kadar etiket oluştur; basılı tutarak düzenle ya da sil
-- Ayarlar'dan "Deneme dosyaları oluştur" kaldırıldı
+- Wi-Fi ile gönder: dosyaları seç, ⋮ > "Wi-Fi ile gönder" (ya da dosya panelinden); aynı ağdaki herhangi bir cihaz QR'ı okutup ya da adresi tarayıcıya yazıp indirir, uygulama gerekmez. Birden çok dosya tek ZIP olarak da inebilir
+- Ana sayfadaki "Yeni etiket" hapı kaldırıldı (Ayarlar > Etiketler'de var)

@@ -2,6 +2,7 @@
 
 package com.lexi.raf.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -425,5 +426,50 @@ fun ApkSheet(file: java.io.File?, info: com.lexi.raf.update.ApkInstaller.Info?, 
         if (busy) Text("Yükleniyor… Açılan sistem penceresinden onayla.", style = T.small)
         else if (info != null) AccentButton(if (info.installed == null) "Yükle" else "Güncelle", onInstall, Modifier.fillMaxWidth(), height = 52.dp)
         Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onOpenWith), contentAlignment = Alignment.Center) { Text("Birlikte aç", style = T.bodyM) }
+    }
+}
+
+/** QR kodu çizer (ZXing ile üretilir; koyu temada da okunsun diye beyaz zeminde). */
+@Composable
+fun QrCode(text: String, size: androidx.compose.ui.unit.Dp) {
+    val bmp = remember(text) {
+        runCatching {
+            val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
+            val b = android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888)
+            for (y in 0 until m.height) for (x in 0 until m.width) b.setPixel(x, y, if (m[x, y]) 0xFF1F1D1A.toInt() else 0xFFFFFFFF.toInt())
+            b.asImageBitmap()
+        }.getOrNull()
+    }
+    if (bmp != null) androidx.compose.foundation.Image(
+        bmp, contentDescription = "QR kod", filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        modifier = Modifier.size(size).background(Color.White, RoundedCornerShape(16.dp)).padding(10.dp),
+    )
+}
+
+/** Wi-Fi ile gönderme sayfası: QR kod, adres ve indirme sayısı. */
+@Composable
+fun SendSheet(files: List<java.io.File>?, addr: String?, err: String?, downloads: Int, onClose: () -> Unit) {
+    var last by remember { mutableStateOf(files) }
+    if (files != null) last = files
+    val fs = last.orEmpty()
+    BottomSheetShell(files != null, onClose = onClose) {
+        Text("Wi-Fi ile gönder", style = T.h1s.copy(fontSize = 24.sp))
+        Text("${fs.size} dosya · ${sizeText(fs.sumOf { it.length() })}", style = T.small.copy(fontSize = 14.sp))
+        when {
+            err != null -> Text(err, style = T.body.copy(color = C.danger))
+            addr == null -> Text("Başlatılıyor…", style = T.small)
+            else -> {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QrCode(addr, 210.dp)
+                    Text(addr, style = T.h2.copy(fontSize = 18.sp), textAlign = TextAlign.Center)
+                }
+                Text(
+                    "Karşı cihaz aynı Wi-Fi'da olmalı. Kamerayla QR'ı okut ya da adresi tarayıcıya yaz; uygulama gerekmez." +
+                        if (downloads > 0) "\n$downloads kez indirildi." else "",
+                    style = T.small.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                )
+            }
+        }
+        AccentButton("Bitir", onClose, Modifier.fillMaxWidth(), height = 52.dp)
     }
 }
