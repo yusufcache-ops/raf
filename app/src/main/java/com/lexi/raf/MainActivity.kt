@@ -519,7 +519,11 @@ private fun App(
     fun openAny(f: File) {
         if (pick == null && Adb.restricted(f)) {
             // Kısıtlı klasördeki dosya önce Raf'ın önbelleğine çekilir, sonra normal açılır
-            runJob("Açılıyor") { val local = AdbFs.fetch(ctx, f); withContext(Dispatchers.Main) { openAny(local) } }
+            say("Açılıyor…")
+            scope.launch {
+                withContext(Dispatchers.IO) { runCatching { AdbFs.fetch(ctx, f) } }
+                    .onSuccess { openAny(it) }.onFailure { say(it.message ?: "Açılamadı") }
+            }
             return
         }
         when {
