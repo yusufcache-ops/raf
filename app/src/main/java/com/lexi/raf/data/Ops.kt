@@ -112,6 +112,26 @@ object Ops {
 
     // ---- ZIP ----
 
+    /** Şifreli ZIP (AES-256, zip4j): çoğu arşiv uygulaması ve Windows için 7-Zip/WinRAR açabilir. */
+    fun zipEncrypted(srcs: List<File>, out: File, password: String, progress: (Float) -> Unit) {
+        val total = srcs.sumOf { sizeOf(it) }.coerceAtLeast(1)
+        var done = 0L
+        val params = net.lingala.zip4j.model.ZipParameters().apply {
+            isEncryptFiles = true
+            encryptionMethod = net.lingala.zip4j.model.enums.EncryptionMethod.AES
+            aesKeyStrength = net.lingala.zip4j.model.enums.AesKeyStrength.KEY_STRENGTH_256
+        }
+        try {
+            net.lingala.zip4j.ZipFile(out, password.toCharArray()).use { z ->
+                for (f in srcs) {
+                    if (f.isDirectory) z.addFolder(f, params) else z.addFile(f, params)
+                    done += sizeOf(f); progress(done.toFloat() / total)
+                }
+            }
+        } catch (e: Exception) { out.delete(); throw IOException("Şifreli arşiv oluşturulamadı: ${e.message}") }
+        progress(1f)
+    }
+
     fun zip(srcs: List<File>, out: File, progress: (Float) -> Unit) {
         val total = srcs.sumOf { sizeOf(it) }.coerceAtLeast(1)
         var done = 0L

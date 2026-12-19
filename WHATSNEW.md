@@ -1,1 +1,1 @@
-- Silinen dosyalar artık etiketlerde ve favorilerde görünmüyor; Raf dışında silinenler de uygulamaya dönünce temizleniyor
+- Şifreli ZIP oluşturma: Sıkıştır'a basınca ZIP ya da Şifreli ZIP (AES-256) seçilebiliyor

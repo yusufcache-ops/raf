@@ -302,6 +302,7 @@ private fun App(
     var apkFile by remember { mutableStateOf<File?>(null) }
     // Android/data erişimi (kablosuz ADB)
     var adbSheet by remember { mutableStateOf(false) }
+    var zipAsk by remember { mutableStateOf<List<File>?>(null) }
     var adbBusy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { Adb.init(ctx) }
     // Raf dışında silinmiş dosyaların etiket ve favorileri de temizlensin
@@ -629,9 +630,17 @@ private fun App(
         if (single != null && single.isFile && single.extension.lowercase() in Ops.archiveExts) {
             arcJob(single, "Çıkarılıyor") { pw, prog -> val d = Ops.extract(single, pw, prog); say("${d.name} klasörüne çıkarıldı") }
         } else {
-            val parent = files.first().parentFile ?: dir
-            val name = Ops.uniqueName(parent, (single?.let { if (it.isDirectory) it.name else it.nameWithoutExtension } ?: "Arşiv") + ".zip")
-            runJob("Sıkıştırılıyor") { prog -> Ops.zip(files, File(parent, name), prog); say("$name oluşturuldu") }
+            zipAsk = files
+        }
+    }
+    /** ZIP oluşturur; şifre verilirse AES-256 ile şifreler. */
+    fun makeZip(files: List<File>, password: String?) {
+        val single = files.singleOrNull()
+        val parent = files.first().parentFile ?: dir
+        val name = Ops.uniqueName(parent, (single?.let { if (it.isDirectory) it.name else it.nameWithoutExtension } ?: "Arşiv") + ".zip")
+        runJob(if (password != null) "Şifreli sıkıştırılıyor" else "Sıkıştırılıyor") { prog ->
+            if (password != null) Ops.zipEncrypted(files, File(parent, name), password, prog) else Ops.zip(files, File(parent, name), prog)
+            say("$name oluşturuldu")
         }
     }
 
@@ -920,6 +929,11 @@ private fun App(
         },
     )) { moreSheet = false }
 
+    val zf = zipAsk.orEmpty()
+    OptionSheet(zipAsk != null, if (zf.size == 1) zf[0].name else "${zf.size} öğe", listOf(
+        SheetOption("ZIP", "Şifresiz arşiv", false) { zipAsk = null; makeZip(zf, null) },
+        SheetOption("Şifreli ZIP", "AES-256 ile şifrelenir, açarken şifre sorulur", false) { zipAsk = null; dialog = Dlg.ZipPassword(zf) },
+    ), onClose = { zipAsk = null })
     OptionSheet(createSheet, "Oluştur", listOfNotNull(
         clip?.let { cl -> SheetOption(if (cl.move) "Buraya taşı" else "Yapıştır", "${cl.files.size} öğe bu klasöre", false) { createSheet = false; startPaste() } },
         SheetOption("Yeni klasör", "Bu klasörün içinde", false) { createSheet = false; dialog = Dlg.NewFolder },
@@ -1025,6 +1039,12 @@ private fun App(
             body = if (g.files.any { Adb.restricted(it) }) "Android/data ve obb'deki öğeler kalıcı silinir, geri alınamaz." else "Çöp kutusuna taşınır, istersen geri alabilirsin.",
             confirm = "Sil", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; deleteNow(g.files) }
+        is Dlg.ZipPassword -> AppDialog(
+            title = "Arşiv şifresi", body = "Şifreyi unutursan arşiv açılamaz, bir yere not et.",
+            input = "", confirm = "Sıkıştır", secret = true, onDismiss = { dialog = null },
+        ) { pw ->
+            if (pw.length < 4) say("Şifre en az 4 karakter olmalı") else { dialog = null; makeZip(g.files, pw) }
+        }
         is Dlg.BatchRename -> AppDialog(
             title = "${g.files.size} öğeyi yeniden adlandır", body = "Öğeler listedeki sırayla numaralanır: Ad 001, Ad 002 … Uzantılar korunur.",
             input = "", confirm = "Adlandır", onDismiss = { dialog = null },
@@ -1348,6 +1368,7 @@ private sealed class Dlg {
     data class TagDelete(val id: Int) : Dlg()
     data class DeleteEmpty(val dirs: List<File>) : Dlg()
     data class BatchRename(val files: List<File>) : Dlg()
+    data class ZipPassword(val files: List<File>) : Dlg()
     data class ArcPassword(val file: File, val wrong: Boolean, val retry: (() -> Unit)?) : Dlg()
     data class Purge(val items: List<Trash.Item>) : Dlg()
     data object EmptyTrash : Dlg()
