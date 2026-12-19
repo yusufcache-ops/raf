@@ -73,6 +73,10 @@ dependencies {
     implementation("net.lingala.zip4j:zip4j:2.11.5")    // şifreli ZIP açma
     implementation("org.tukaani:xz:1.10")               // 7Z içindeki LZMA
     implementation("com.google.zxing:core:3.5.3")       // Wi-Fi ile gönderme için QR kod
+    // Android/data erişimi: kablosuz ADB. BouncyCastle'ın jdk15to18 kopyası smbj'nin jdk18on'uyla çakışır, onu kullanırız
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1") { exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18") }
+    implementation("org.bouncycastle:bcprov-jdk18on:1.81")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.81")           // ADB anahtarı için sertifika
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockftpserver:MockFtpServer:3.1.0") // FTP kodunu sahte sunucuya karşı dener; APK'ya girmez
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma

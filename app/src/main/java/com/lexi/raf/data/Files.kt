@@ -74,7 +74,7 @@ fun extOf(name: String): String {
 private val dateFmt = SimpleDateFormat("d MMM yyyy", TR)
 fun dateText(ms: Long): String = synchronized(dateFmt) { dateFmt.format(Date(ms)) }
 
-fun Entry.meta(): String = if (isDir) "$childCount öğe" else "${sizeText(size)} · ${dateText(modified)}"
+fun Entry.meta(): String = if (isDir) (if (childCount < 0) dateText(modified) else "$childCount öğe") else "${sizeText(size)} · ${dateText(modified)}"
 fun Entry.gridMeta(): String = if (isDir) "$childCount öğe" else sizeText(size)
 
 /** Klasör içeriği: klasörler önce, sonra seçilen sıralama. Okunamazsa null. */

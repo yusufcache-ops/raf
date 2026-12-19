@@ -31,7 +31,7 @@ import com.lexi.raf.update.UpdateState
 import com.lexi.raf.update.Updater
 
 @Composable
-fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onTrash: () -> Unit, onApps: () -> Unit, onNet: () -> Unit, onTags: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onTrash: () -> Unit, onApps: () -> Unit, onNet: () -> Unit, onTags: () -> Unit, onAdb: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 180.dp),
@@ -66,6 +66,11 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
             NavRow("Uygulamalar", "Yüklü uygulamalar ve APK'lar", onApps)
             Divider()
             NavRow("Ağ ve paylaşım", if (prefs.nets.isEmpty()) "Wi-Fi paylaşımı, SMB, FTP" else "${prefs.nets.size} konum", onNet)
+            Divider()
+            NavRow("Android/data erişimi", when (com.lexi.raf.data.Adb.state) {
+                com.lexi.raf.data.Adb.State.ON -> "Bağlı (kablosuz ADB)"
+                else -> if (com.lexi.raf.data.Adb.paired) "Eşleşmiş, bağlı değil" else "Kablosuz ADB ile, Shizuku'suz"
+            }, onAdb)
         }
 
         SectionTitle("Uygulama")

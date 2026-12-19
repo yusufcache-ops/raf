@@ -131,6 +131,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideOutVertically
 import com.lexi.raf.ui.ApkSheet
+import com.lexi.raf.ui.AdbSheet
+import com.lexi.raf.data.Adb
+import com.lexi.raf.data.AdbFs
+import com.lexi.raf.work.AdbPair
 import com.lexi.raf.update.ApkInstaller
 import com.lexi.raf.ui.C
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -296,6 +300,10 @@ private fun App(
     var origin by remember { mutableStateOf<NavOrigin?>(null) }
     // APK yükleme
     var apkFile by remember { mutableStateOf<File?>(null) }
+    // Android/data erişimi (kablosuz ADB)
+    var adbSheet by remember { mutableStateOf(false) }
+    var adbBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { Adb.init(ctx) }
     var apkInfo by remember { mutableStateOf<ApkInstaller.Info?>(null) }
     var apkBusy by remember { mutableStateOf(false) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
@@ -434,15 +442,20 @@ private fun App(
         if (tab != Tab.FILES) return@LaunchedEffect
         if (dirState !is DirState.Ready) dirState = DirState.Loading
         val cat = category
+        // Android/data, obb: yalnız kablosuz ADB ile; eşleşmişse sessizce bağlanmayı dener
+        val restricted = tagOpen == null && !favOpen && cat == null && Adb.restricted(dir)
+        if (restricted && Adb.state == Adb.State.OFF && Adb.paired) withContext(Dispatchers.IO) { Adb.connect(ctx) }
+        if (restricted && Adb.state != Adb.State.ON) { dirState = DirState.AdbNeeded; return@LaunchedEffect }
         val items = withContext(Dispatchers.IO) {
             when {
+                restricted -> runCatching { sortEntries(AdbFs.list(dir, prefs.showHidden), prefs.sort, rev = prefs.sortRev) }.getOrNull()
                 tagOpen != null -> sortEntries(prefs.pathsWith(tagOpen!!).map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
                 favOpen -> sortEntries(prefs.favorites.map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
                 cat != null -> sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort, rev = prefs.sortRev)
                 else -> listDir(dir, prefs.showHidden, prefs.sort, prefs.sortRev)
             }
         }
-        dirState = if (items == null) DirState.Denied else DirState.Ready(items)
+        dirState = when { items != null -> DirState.Ready(items); restricted -> DirState.AdbNeeded; else -> DirState.Denied }
     }
     LaunchedEffect(appsOpen, resumeTick) {
         if (appsOpen) apps = withContext(Dispatchers.IO) { installedApps(ctx) }
@@ -504,6 +517,11 @@ private fun App(
     }
     /** Önizlenebilen dosyayı uygulama içinde, diğerlerini uygun uygulamayla açar. */
     fun openAny(f: File) {
+        if (pick == null && Adb.restricted(f)) {
+            // Kısıtlı klasördeki dosya önce Raf'ın önbelleğine çekilir, sonra normal açılır
+            runJob("Açılıyor") { val local = AdbFs.fetch(ctx, f); withContext(Dispatchers.Main) { openAny(local) } }
+            return
+        }
         when {
             pick != null -> when {
                 !mimeMatches(f.name, pick.mimes) -> say("Bu dosya türü istenmiyor")
@@ -553,18 +571,26 @@ private fun App(
 
     fun deleteNow(files: List<File>) {
         selected = emptySet(); detail = null
-        runJob("Çöpe taşınıyor") {
+        val (locked, normal) = files.partition { Adb.restricted(it) }
+        runJob(if (normal.isEmpty()) "Siliniyor" else "Çöpe taşınıyor") {
             // Bildirim gösterilmez; yanlışlıkla silinen çöp kutusundan geri yüklenebilir
-            files.groupBy { volRootOf(it) }.forEach { (root, fs) -> Trash.move(fs, root) }
+            normal.groupBy { volRootOf(it) }.forEach { (root, fs) -> Trash.move(fs, root) }
+            // Android/data, obb: çöp kutusu yok, kalıcı silinir (onay her zaman sorulur)
+            AdbFs.delete(locked)
         }
     }
     fun askDelete(files: List<File>) {
         if (files.isEmpty()) return
-        if (prefs.askDelete) dialog = Dlg.Delete(files) else deleteNow(files)
+        if (prefs.askDelete || files.any { Adb.restricted(it) }) dialog = Dlg.Delete(files) else deleteNow(files)
     }
 
     fun paste(c: Clip, dest: File, clash: Clash) {
         clip = null; clashAsk = null
+        if (Adb.restricted(dest) || c.files.any { Adb.restricted(it) }) {
+            // Kısıtlı klasöre ya da klasörden: ADB kabuğuyla; aynı adlı öğenin üzerine yazılmaz
+            runJob(if (c.move) "Taşınıyor" else "Kopyalanıyor") { AdbFs.transfer(c.files, dest, c.move); say("${c.files.size} öğe ${if (c.move) "taşındı" else "kopyalandı"}") }
+            return
+        }
         runJob(if (c.move) "Taşınıyor" else "Kopyalanıyor") { prog ->
             val moved = ArrayList<Pair<String, String>>()
             val n = Ops.transfer(c.files, dest, c.move, clash, onMoved = { a, b -> moved += a.path to b.path }, progress = prog)
@@ -585,7 +611,7 @@ private fun App(
 
     fun startPaste() {
         val c = clip ?: return
-        if (Ops.clashes(c.files, dir).isNotEmpty()) clashAsk = c to dir else paste(c, dir, Clash.KEEP_BOTH)
+        if (!Adb.restricted(dir) && c.files.none { Adb.restricted(it) } && Ops.clashes(c.files, dir).isNotEmpty()) clashAsk = c to dir else paste(c, dir, Clash.KEEP_BOTH)
     }
 
     fun zipOrUnzip(files: List<File>) {
@@ -707,6 +733,7 @@ private fun App(
                     }
                 },
                 onAllow = onAllow,
+                onAdb = { adbSheet = true },
                 selected = selected,
                 onLong = { toggle(it) },
                 onMore = { detail = it },
@@ -768,7 +795,7 @@ private fun App(
             }
             else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onApps = { appsOpen = true }, onNet = { netOpen = true }, onTags = { tagsSheet = true })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onApps = { appsOpen = true }, onNet = { netOpen = true }, onTags = { tagsSheet = true }, onAdb = { adbSheet = true })
             }
         }
     }
@@ -986,7 +1013,7 @@ private fun App(
     when (val g = dialog) {
         is Dlg.Delete -> AppDialog(
             title = if (g.files.size == 1) "${g.files[0].name} silinsin mi?" else "${g.files.size} öğe silinsin mi?",
-            body = "Çöp kutusuna taşınır, istersen geri alabilirsin.",
+            body = if (g.files.any { Adb.restricted(it) }) "Android/data ve obb'deki öğeler kalıcı silinir, geri alınamaz." else "Çöp kutusuna taşınır, istersen geri alabilirsin.",
             confirm = "Sil", danger = true, onDismiss = { dialog = null },
         ) { dialog = null; deleteNow(g.files) }
         is Dlg.BatchRename -> AppDialog(
@@ -1007,9 +1034,11 @@ private fun App(
         }
         is Dlg.Rename -> AppDialog(title = "Yeniden adlandır", input = g.file.name, confirm = "Kaydet", onDismiss = { dialog = null }) { name ->
             if (name.trim() == g.file.name) { dialog = null; return@AppDialog }
+            if (Adb.restricted(g.file)) { dialog = null; detail = null; runJob("Yeniden adlandırılıyor") { AdbFs.rename(g.file, name.trim()) }; return@AppDialog }
             try { val nf = Ops.rename(g.file, name); prefs.moveFavorite(g.file.path, nf.path); prefs.moveTags(g.file.path, nf.path); dialog = null; detail = null; refresh++ } catch (e: Exception) { say(e.message ?: "Yeniden adlandırılamadı") }
         }
         Dlg.NewFolder -> AppDialog(title = "Yeni klasör", input = "", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
+            if (Adb.restricted(dir)) { dialog = null; runJob("Klasör oluşturuluyor") { AdbFs.mkdir(File(dir, name.trim())) }; return@AppDialog }
             try { Ops.mkdir(dir, name); dialog = null; refresh++ } catch (e: Exception) { say(e.message ?: "Klasör oluşturulamadı") }
         }
         Dlg.NewText -> AppDialog(title = "Yeni metin dosyası", input = "Yeni not.txt", confirm = "Oluştur", onDismiss = { dialog = null }) { name ->
@@ -1182,6 +1211,25 @@ private fun App(
         }
         onDispose { ApkInstaller.listener = null }
     }
+    AdbSheet(
+        adbSheet, adbBusy,
+        onPair = {
+            if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS); say("Kod bildirimden girilir; önce bildirim izni ver")
+            } else { AdbPair.ask(ctx); openDevSettings(ctx) }
+        },
+        onConnect = {
+            adbBusy = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { Adb.connect(ctx) }
+                adbBusy = false
+                if (r.isSuccess) { adbSheet = false; refresh++; say("Bağlandı") }
+            }
+        },
+        onDisconnect = { Adb.disconnect(); refresh++ },
+        onDevSettings = { openDevSettings(ctx) },
+        onClose = { adbSheet = false },
+    )
     SendSheet(sendFiles, sendAddr, sendErr, sendCount, onCopy = { copyText(ctx, it); say("Adres kopyalandı") }, onClose = { sendFiles = null })
     ApkSheet(
         apkFile, apkInfo, apkBusy,
@@ -1305,6 +1353,13 @@ private fun uriOf(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, 
 private fun mimeOf(f: File): String = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
 
 /** Dosyayı uygun uygulamayla açar; açamazsa kullanıcıya gösterilecek mesajı döndürür. */
+/** Geliştirici seçeneklerini açar (mümkünse kablosuz hata ayıklama satırı vurgulanır). */
+private fun openDevSettings(ctx: Context) {
+    val i = Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+        .putExtra(":settings:fragment_args_key", "toggle_adb_wireless").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { ctx.startActivity(i) }.onFailure { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+}
+
 private fun openFile(ctx: Context, f: File, chooser: Boolean = false): String? = try {
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(uriOf(ctx, f), mimeOf(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     ctx.startActivity(if (chooser) Intent.createChooser(i, "Birlikte aç").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else i)

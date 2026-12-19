@@ -49,6 +49,8 @@ import com.lexi.raf.data.meta
 sealed class DirState {
     data object Loading : DirState()
     data object Denied : DirState()
+    /** Android/data, obb: kablosuz ADB bağlantısı gerekiyor. */
+    data object AdbNeeded : DirState()
     data class Ready(val items: List<Entry>) : DirState()
 }
 
@@ -63,6 +65,7 @@ fun BrowserScreen(
     onSort: () -> Unit,
     onOpen: (Entry) -> Unit,
     onAllow: () -> Unit,
+    onAdb: () -> Unit = {},
     selected: Set<String>,
     onLong: (Entry) -> Unit,
     onMore: (Entry) -> Unit,
@@ -120,6 +123,7 @@ fun BrowserScreen(
             when (state) {
                 DirState.Loading -> Skeleton()
                 DirState.Denied -> EmptyState(Ic.warn, C.danger, "Dosyalara erişilemiyor", "Depolama izni verilmediği için klasörler gösterilemiyor.", "İzin ver", onAllow)
+                DirState.AdbNeeded -> EmptyState(Ic.warn, C.accent, "Android bu klasörü kapatıyor", "Raf, telefonun kablosuz hata ayıklamasıyla açabilir (Shizuku gerekmez).", "Bağlan", onAdb)
                 is DirState.Ready -> when {
                     state.items.isEmpty() -> if (crumbs.isEmpty()) EmptyState(Ic.search, C.accent, emptyText.first, emptyText.second)
                         else EmptyState(Ic.folder, C.accent, "Bu klasör boş", "Buraya taşıdığın dosyalar burada görünür.")

@@ -83,5 +83,7 @@
 
         <!-- Güncelleme kurulumunun sonucu (onay penceresi, başarı, hata) -->
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
+            <!-- Kablosuz ADB eşleştirme kodu bildirimden gelir -->
+        <receiver android:name=".work.AdbPairReceiver" android:exported="false" />
     </application>
 </manifest>

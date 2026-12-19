@@ -479,3 +479,39 @@ fun SendSheet(files: List<java.io.File>?, addr: String?, err: String?, downloads
         AccentButton("Bitir", onClose, Modifier.fillMaxWidth(), height = 52.dp)
     }
 }
+
+/** Android/data erişimi: Raf'ın içindeki kablosuz ADB'nin durumu, eşleştirme ve bağlanma. */
+@Composable
+fun AdbSheet(visible: Boolean, busy: Boolean, onPair: () -> Unit, onConnect: () -> Unit, onDisconnect: () -> Unit, onDevSettings: () -> Unit, onClose: () -> Unit) {
+    val st = com.lexi.raf.data.Adb.state
+    val paired = com.lexi.raf.data.Adb.paired
+    BottomSheetShell(visible, onClose = onClose) {
+        Text("Android/data erişimi", style = T.h1s.copy(fontSize = 24.sp))
+        Text(
+            when (st) {
+                com.lexi.raf.data.Adb.State.ON -> "Bağlı. Android/data ve Android/obb klasörlerini açıp düzenleyebilirsin."
+                com.lexi.raf.data.Adb.State.CONNECTING -> "Bağlanılıyor…"
+                else -> if (paired) "Eşleşmiş, bağlı değil. Kablosuz hata ayıklama açıkken Bağlan'a bas." else "Android bu klasörleri uygulamalara kapatıyor. Raf, telefonun kablosuz hata ayıklamasına bağlanarak açar; Shizuku gerekmez."
+            },
+            style = T.body,
+        )
+        com.lexi.raf.data.Adb.lastError?.takeIf { st == com.lexi.raf.data.Adb.State.OFF }?.let { Text(it, style = T.small.copy(color = C.danger)) }
+        if (!paired) Column(Modifier.fillMaxWidth().glass(18.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Bir kez eşleştirme", style = T.bodyM)
+            Text("1. Ayarlar › Telefon hakkında › Yapım numarasına 7 kez dokun (Geliştirici seçenekleri açılır).", style = T.small)
+            Text("2. Geliştirici seçenekleri › Kablosuz hata ayıklama'yı aç (Wi-Fi'a bağlı olmalısın).", style = T.small)
+            Text("3. Aşağıdan Eşleştir'e bas; bir bildirim gelir. Ayarlar'da \"Eşleştirme koduyla eşle\"ye bas, 6 haneli kodu bildirime yaz.", style = T.small)
+            Text("Telefon yeniden başlayınca ya da Wi-Fi değişince kablosuz hata ayıklamayı yeniden açman gerekebilir.", style = T.small)
+        }
+        when {
+            busy || st == com.lexi.raf.data.Adb.State.CONNECTING -> Text("Bekle…", style = T.small)
+            st == com.lexi.raf.data.Adb.State.ON -> Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onDisconnect), contentAlignment = Alignment.Center) { Text("Bağlantıyı kes", style = T.bodyM.copy(color = C.danger)) }
+            paired -> {
+                AccentButton("Bağlan", onConnect, Modifier.fillMaxWidth(), height = 52.dp)
+                Box(Modifier.fillMaxWidth().height(48.dp).tap(16.dp, onPair), contentAlignment = Alignment.Center) { Text("Yeniden eşleştir", style = T.bodyM) }
+            }
+            else -> AccentButton("Eşleştir", onPair, Modifier.fillMaxWidth(), height = 52.dp)
+        }
+        if (st != com.lexi.raf.data.Adb.State.ON) Box(Modifier.fillMaxWidth().height(44.dp).tap(16.dp, onDevSettings), contentAlignment = Alignment.Center) { Text("Geliştirici seçeneklerini aç", style = T.small.copy(color = C.soft)) }
+    }
+}
