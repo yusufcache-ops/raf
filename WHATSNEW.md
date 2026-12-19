@@ -1,1 +1,3 @@
-- Wi-Fi ile gönder ve Wi-Fi paylaşımında adrese dokununca kopyalanıyor
+- Dosya detayı sadeleşti: kısa başlık, küçük bilgi kartı (konuma dokununca klasöre gider, tam yolu kopyala, SHA-256), tek satır etiketler, işlem listesi
+- Detaydan "Yeni etiket" kaldırıldı (Ayarlar > Etiketler'de var)
+- Adrese dokununca kopyalanıyor

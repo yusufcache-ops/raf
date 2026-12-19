@@ -2,6 +2,8 @@
 
 package com.lexi.raf.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
@@ -61,7 +63,7 @@ data class DetailActions(
 )
 
 @Composable
-fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolean, onFav: () -> Unit, tagList: List<com.lexi.raf.data.Tag>, tags: Set<Int>, onTag: (Int) -> Unit, onNewTag: () -> Unit, actions: DetailActions, onClose: () -> Unit) {
+fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolean, onFav: () -> Unit, tagList: List<com.lexi.raf.data.Tag>, tags: Set<Int>, onTag: (Int) -> Unit, onNewTag: () -> Unit = {}, actions: DetailActions, onClose: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
     val e = last
@@ -76,87 +78,104 @@ fun DetailSheet(entry: Entry?, typeLabel: String, facts: List<Fact>, fav: Boolea
                     .frost(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), tint = C.sheet, fallback = C.sheet, line = null)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().heightIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(C.fillDark, RoundedCornerShape(2.dp)))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Başlık: en fazla 2 satır ad, tür ve boyut
+                val size = facts.firstOrNull { it.k == "Boyut" || it.k == "İçerik" }?.v
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ItemBadge(e.isDir, e.ext, size = 48.dp, name = e.name, file = if (e.isDir) null else e.file)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(e.name, style = T.h2.copy(fontSize = T.h2.fontSize * 18 / 16))
-                        Text(typeLabel, style = T.small)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(e.name, style = T.h2.copy(fontSize = 17.sp, lineHeight = 21.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(typeLabel, size).joinToString(" · "), style = T.small)
                     }
-                    RoundButton(Ic.star, onFav, tint = if (fav) C.accent else C.text, fill = fav)
-                    RoundButton(Ic.close, onClose)
+                    Box(Modifier.size(40.dp).glass(20.dp).tap(20.dp, onFav), contentAlignment = Alignment.Center) { Glyph(Ic.star, if (fav) C.accent else C.text, size = 20.dp, fill = fav) }
+                    Box(Modifier.size(40.dp).glass(20.dp).tap(20.dp, onClose), contentAlignment = Alignment.Center) { Glyph(Ic.close, C.text, size = 20.dp) }
                 }
-                Column {
-                    facts.forEach { f ->
-                        Row(
-                            (if (f.onClick != null) Modifier.fillMaxWidth().tap(8.dp, f.onClick) else Modifier.fillMaxWidth()).padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Text(f.k, style = T.small.copy(fontSize = T.small.fontSize * 14 / 13))
-                            Text(f.v, style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13, color = if (f.onClick != null) C.accent else C.text), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                // Bilgi kartı: tarih, konum, medya bilgileri; tam yol kopyala ve SHA-256
+                val path = facts.firstOrNull { it.k == "Tam yol" }
+                val sha = facts.firstOrNull { it.k == "SHA-256" }
+                val rows = facts.filter { it.k !in setOf("Boyut", "İçerik", "Tam yol", "SHA-256") }
+                Column(
+                    Modifier.fillMaxWidth().glass(18.dp, fill = C.bg).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    rows.forEach { f ->
+                        Row(if (f.onClick != null) Modifier.fillMaxWidth().tap(6.dp, f.onClick) else Modifier.fillMaxWidth()) {
+                            Text(f.k, style = T.small, modifier = Modifier.width(96.dp))
+                            Text(f.v, style = T.small.copy(color = if (f.onClick != null) C.accent else C.text), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+                    }
+                    if (path != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tam yol", style = T.small, modifier = Modifier.width(96.dp))
+                        Text("Kopyala", style = T.small.copy(color = C.accent, fontWeight = FontWeight.Medium), modifier = Modifier.tap(6.dp, actions.copyPath).padding(vertical = 2.dp))
+                        Box(Modifier.weight(1f))
+                        if (sha != null && sha.v == "Hesapla") Text("SHA-256", style = T.small.copy(color = C.accent, fontWeight = FontWeight.Medium), modifier = Modifier.tap(6.dp) { sha.onClick?.invoke() }.padding(vertical = 2.dp))
+                    }
+                    if (sha != null && sha.v != "Hesapla") Row(Modifier.fillMaxWidth().tap(6.dp) { sha.onClick?.invoke() }) {
+                        Text("SHA-256", style = T.small, modifier = Modifier.width(96.dp))
+                        Text(sha.v.replace("\n", ""), style = T.small.copy(color = C.accent), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Etiketler: tek satır, yana kayar
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     tagList.forEach { t -> TagChip(t.name, tagColor(t.color), on = t.id in tags) { onTag(t.id) } }
-                    NewTagChip(onNewTag)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).height(52.dp).background(C.ink, RoundedCornerShape(18.dp)).tap(18.dp, actions.open), contentAlignment = Alignment.Center) {
-                        Text("Aç", style = T.bodyM.copy(color = C.onAccent, fontWeight = FontWeight.SemiBold, fontSize = T.body.fontSize * 16 / 15))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).height(50.dp).background(C.ink, RoundedCornerShape(18.dp)).tap(18.dp, actions.open), contentAlignment = Alignment.Center) {
+                        Text("Aç", style = T.bodyM.copy(color = C.onInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
                     }
-                    if (!e.isDir) Box(Modifier.weight(1f).height(52.dp).glass(18.dp).tap(18.dp, actions.openWith), contentAlignment = Alignment.Center) {
+                    if (!e.isDir) Box(Modifier.weight(1f).height(50.dp).glass(18.dp).tap(18.dp, actions.openWith), contentAlignment = Alignment.Center) {
                         Text("Birlikte aç", style = T.bodyM)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).height(48.dp).glass(16.dp).tap(16.dp, actions.zip), contentAlignment = Alignment.Center) {
-                        Text(if (!e.isDir && e.ext in setOf("ZIP", "ZİP", "RAR", "7Z")) "Buraya çıkar" else "ZIP olarak sıkıştır", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
-                    }
-                    Box(Modifier.weight(1f).height(48.dp).glass(16.dp).tap(16.dp, actions.shortcut), contentAlignment = Alignment.Center) {
-                        Text("Ana ekrana ekle", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
-                    }
-                }
-                if (!e.isDir) Box(Modifier.fillMaxWidth().height(48.dp).glass(16.dp).tap(16.dp, actions.wifiSend), contentAlignment = Alignment.Center) {
-                    Text("Wi-Fi ile gönder (QR)", style = T.bodyM.copy(fontSize = T.small.fontSize * 14 / 13))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        BarAction("Kopyala", Ic.copy, onClick = actions.copy),
-                        BarAction("Taşı", Ic.move, onClick = actions.move),
-                        BarAction("Yolu kopyala", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", onClick = actions.copyPath),
-                    ).forEach { a ->
-                        Column(
-                            Modifier.weight(1f).height(64.dp).glass(18.dp).tap(18.dp, a.onClick),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                        ) {
-                            Glyph(a.d, C.text)
-                            Text(a.label, style = T.tiny.copy(color = C.text, fontWeight = FontWeight.Medium), maxLines = 1)
+                // İşlem listesi
+                Column(Modifier.fillMaxWidth().glass(18.dp).padding(horizontal = 14.dp)) {
+                    if (!e.isDir) { ActionLine(DetIc.wifi, "Wi-Fi ile gönder", onClick = actions.wifiSend); Line() }
+                    ActionLine(Ic.share, "Paylaş", onClick = actions.share); Line()
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min = 48.dp).tap(0.dp, actions.copy), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Glyph(Ic.copy, C.text, size = 20.dp); Text("Kopyala", style = T.bodyM)
+                        }
+                        Box(Modifier.width(1.dp).height(24.dp).background(C.divider))
+                        Row(Modifier.weight(1f).heightIn(min = 48.dp).tap(0.dp, actions.move).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Glyph(Ic.move, C.text, size = 20.dp); Text("Taşı", style = T.bodyM)
                         }
                     }
+                    Line()
+                    ActionLine(Ic.rename, "Yeniden adlandır", onClick = actions.rename)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        BarAction("Paylaş", Ic.share, onClick = actions.share),
-                        BarAction("Yeniden adlandır", Ic.rename, onClick = actions.rename),
-                        BarAction("Sil", Ic.trash, danger = true, onClick = actions.delete),
-                    ).forEach { a ->
-                        val col = if (a.danger) C.danger else C.text
-                        Column(
-                            Modifier.weight(1f).height(64.dp).glass(18.dp).tap(18.dp, a.onClick),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                        ) {
-                            Glyph(a.d, col)
-                            Text(a.label, style = T.tiny.copy(color = col, fontWeight = FontWeight.Medium), maxLines = 1)
-                        }
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val unzip = !e.isDir && e.ext in setOf("ZIP", "ZİP", "RAR", "7Z")
+                    SmallAction(Ic.zip, if (unzip) "Buraya çıkar" else "Sıkıştır", Modifier.weight(1f), actions.zip)
+                    SmallAction(Ic.home, "Ana ekran", Modifier.weight(1f), actions.shortcut)
+                    Box(Modifier.size(44.dp).glass(16.dp).tap(16.dp, actions.delete), contentAlignment = Alignment.Center) { Glyph(Ic.trash, C.danger, size = 20.dp) }
                 }
             }
         }
+    }
+}
+
+private object DetIc { const val wifi = "M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M12 19h.01" }
+
+@Composable
+private fun ActionLine(d: String, label: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(0.dp, onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Glyph(d, C.text, size = 20.dp)
+        Text(label, style = T.bodyM)
+    }
+}
+
+@Composable
+private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.divider))
+
+@Composable
+private fun SmallAction(d: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(44.dp).glass(16.dp).tap(16.dp, onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Glyph(d, C.text, size = 18.dp)
+        Text(label, style = T.bodyM.copy(fontSize = 14.sp), maxLines = 1)
     }
 }

@@ -955,7 +955,7 @@ private fun App(
                 if (e.isDir) Fact("İçerik", "${e.childCount} öğe") else Fact("Boyut", sizeText(e.size)),
                 Fact("Değiştirilme", dateText(e.modified)),
             ) + extraFacts + listOf(
-                Fact("Konum", crumbs(e.file.parentFile ?: e.file, vols).joinToString(" › ") { it.label }),
+                Fact("Konum", crumbs(e.file.parentFile ?: e.file, vols).joinToString(" › ") { it.label }) { detail = null; openDir(e.file.parentFile ?: e.file) },
                 Fact("Tam yol", e.file.path),
             ) + if (e.isDir) emptyList() else listOf(
                 sha?.takeIf { it.first == e.file.path }?.let { (_, h) ->
@@ -967,7 +967,6 @@ private fun App(
             )
         } ?: emptyList(),
         tagList = prefs.tagList,
-        onNewTag = { d?.let { dialog = Dlg.TagEdit(null, it.file.path) } },
         fav = d != null && d.file.path in prefs.favorites,
         tags = d?.let { prefs.tags[it.file.path] }.orEmpty(),
         onTag = { id -> d?.let { prefs.toggleTag(it.file.path, id) } },
