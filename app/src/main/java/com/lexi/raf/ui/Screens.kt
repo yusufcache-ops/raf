@@ -448,7 +448,7 @@ fun QrCode(text: String, size: androidx.compose.ui.unit.Dp) {
 
 /** Wi-Fi ile gönderme sayfası: QR kod, adres ve indirme sayısı. */
 @Composable
-fun SendSheet(files: List<java.io.File>?, addr: String?, err: String?, downloads: Int, onClose: () -> Unit) {
+fun SendSheet(files: List<java.io.File>?, addr: String?, err: String?, downloads: Int, onCopy: (String) -> Unit, onClose: () -> Unit) {
     var last by remember { mutableStateOf(files) }
     if (files != null) last = files
     val fs = last.orEmpty()
@@ -461,10 +461,16 @@ fun SendSheet(files: List<java.io.File>?, addr: String?, err: String?, downloads
             else -> {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     QrCode(addr, 210.dp)
-                    Text(addr, style = T.h2.copy(fontSize = 18.sp), textAlign = TextAlign.Center)
+                    Row(
+                        Modifier.tap(14.dp) { onCopy(addr) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(addr, style = T.h2.copy(fontSize = 18.sp), textAlign = TextAlign.Center)
+                        Glyph(Ic.copy, C.muted, size = 18.dp)
+                    }
                 }
                 Text(
-                    "Karşı cihaz aynı Wi-Fi'da olmalı. Kamerayla QR'ı okut ya da adresi tarayıcıya yaz; uygulama gerekmez." +
+                    "Karşı cihaz aynı Wi-Fi'da olmalı. Kamerayla QR'ı okut ya da adresi tarayıcıya yaz; adrese dokununca kopyalanır." +
                         if (downloads > 0) "\n$downloads kez indirildi." else "",
                     style = T.small.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 )

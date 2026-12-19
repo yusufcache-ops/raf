@@ -69,7 +69,7 @@ const val IC_NET = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3
 @Composable
 fun NetScreen(
     nets: List<NetConn>, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (NetConn) -> Unit, onMore: (NetConn) -> Unit,
-    shareOn: Boolean, shareAddr: String?, shareErr: String?, onToggleShare: () -> Unit,
+    shareOn: Boolean, shareAddr: String?, shareErr: String?, onToggleShare: () -> Unit, onCopy: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Ağ ve paylaşım", onBack)
@@ -85,7 +85,10 @@ fun NetScreen(
                                 shareAddr == null -> Text("Başlatılıyor…", style = T.small)
                                 else -> {
                                     Text("Bilgisayarının tarayıcısına bu adresi yaz", style = T.small)
-                                    Text(shareAddr, style = T.h1s, maxLines = 2)
+                                    Row(Modifier.tap(12.dp) { onCopy(shareAddr) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(shareAddr, style = T.h1s, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                                        Glyph(Ic.copy, C.muted, size = 18.dp)
+                                    }
                                     Text("Paylaşım, anahtarı kapatana kadar açık kalır.", style = T.small)
                                 }
                             }

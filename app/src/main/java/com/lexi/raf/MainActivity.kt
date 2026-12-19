@@ -732,7 +732,7 @@ private fun App(
                 val nc = netConn
                 if (nc == null) NetScreen(
                     prefs.nets, onBack = { netOpen = false }, onAdd = { netForm = null; netFormOpen = true }, onOpen = { netConn = it }, onMore = { netMenu = it },
-                    shareOn = shareOn, shareAddr = shareAddr, shareErr = shareErr, onToggleShare = { shareOn = !shareOn },
+                    shareOn = shareOn, shareAddr = shareAddr, shareErr = shareErr, onToggleShare = { shareOn = !shareOn }, onCopy = { copyText(ctx, it); say("Adres kopyalandı") },
                 )
                 else RemoteScreen(
                     conn = nc, clipCount = clip?.files?.size ?: 0, refresh = refresh,
@@ -1187,7 +1187,7 @@ private fun App(
         }
         onDispose { ApkInstaller.listener = null }
     }
-    SendSheet(sendFiles, sendAddr, sendErr, sendCount, onClose = { sendFiles = null })
+    SendSheet(sendFiles, sendAddr, sendErr, sendCount, onCopy = { copyText(ctx, it); say("Adres kopyalandı") }, onClose = { sendFiles = null })
     ApkSheet(
         apkFile, apkInfo, apkBusy,
         onInstall = {
