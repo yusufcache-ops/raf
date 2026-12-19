@@ -1,1 +1,1 @@
-- Daha hızlı ilk açılış ve daha akıcı kaydırma (hazır derleme profilleri kurulumda uygulanıyor)
+- Silinen dosyalar artık etiketlerde ve favorilerde görünmüyor; Raf dışında silinenler de uygulamaya dönünce temizleniyor

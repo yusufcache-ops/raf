@@ -304,6 +304,8 @@ private fun App(
     var adbSheet by remember { mutableStateOf(false) }
     var adbBusy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { Adb.init(ctx) }
+    // Raf dışında silinmiş dosyaların etiket ve favorileri de temizlensin
+    LaunchedEffect(resumeTick) { withContext(Dispatchers.IO) { prefs.pruneMissing() } }
     var apkInfo by remember { mutableStateOf<ApkInstaller.Info?>(null) }
     var apkBusy by remember { mutableStateOf(false) }
     var favOpen by rememberSaveable { mutableStateOf(false) }
@@ -582,6 +584,8 @@ private fun App(
             normal.groupBy { volRootOf(it) }.forEach { (root, fs) -> Trash.move(fs, root) }
             // Android/data, obb: çöp kutusu yok, kalıcı silinir (onay her zaman sorulur)
             AdbFs.delete(locked)
+            // Silinenler etiket ve favori listelerinde kalmasın
+            withContext(Dispatchers.Main) { prefs.forgetPaths(files.map { it.path }) }
         }
     }
     fun askDelete(files: List<File>) {

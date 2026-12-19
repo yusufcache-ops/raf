@@ -100,6 +100,26 @@ class Prefs(ctx: Context) {
         if (tags.keys.any { map(it) != it }) storeTags(tags.mapKeys { map(it.key) })
     }
 
+    /** Silinen öğelerin (ve klasörse içindekilerin) favori ve etiketleri kaldırılır. */
+    fun forgetPaths(paths: Collection<String>) {
+        if (paths.isEmpty()) return
+        fun gone(p: String) = paths.any { p == it || p.startsWith("$it/") }
+        if (favorites.any(::gone)) saveFavs(favorites.filterNot(::gone).toSet())
+        if (tags.keys.any(::gone)) storeTags(tags.filterKeys { !gone(it) })
+    }
+
+    /** Artık var olmayan dosyaların favori ve etiketlerini temizler (takılı olmayan kartlar ve Android/data hariç). */
+    fun pruneMissing() {
+        fun missing(p: String): Boolean {
+            if (Regex("/Android/(data|obb)(/|$)").containsMatchIn(p)) return false
+            val f = java.io.File(p)
+            if (f.exists()) return false
+            val root = Regex("^/storage/[^/]+(/\\d+)?").find(p)?.value ?: return false
+            return java.io.File(root).exists()
+        }
+        forgetPaths((favorites + tags.keys).filter(::missing))
+    }
+
     fun updateSort(v: Sort) { sort = v; sp.edit().putString("sort", v.name).apply() }
     /** Sıralama yönü ters mi (aynı ölçüte tekrar dokununca çevrilir). */
     var sortRev by mutableStateOf(sp.getBoolean("sortRev", false)); private set
