@@ -101,15 +101,25 @@ object Adb {
     fun sh(cmd: String): String {
         val m = mgr ?: error("ADB hazır değil")
         if (!m.isConnected) { state = State.OFF; error("ADB bağlantısı yok") }
-        m.openStream("shell:$cmd").use { s ->
-            return s.openInputStream().readBytes().toString(Charsets.UTF_8)
-        }
+        val buf = java.io.ByteArrayOutputStream()
+        m.openStream("shell:$cmd").use { s -> drain(s, buf) }
+        return buf.toString("UTF-8")
     }
 
     /** Komutun çıktısını bir akışa yazar (dosya okumak için). */
     fun pipe(cmd: String, out: OutputStream) {
         val m = mgr ?: error("ADB hazır değil")
-        m.openStream("shell:$cmd").use { s -> s.openInputStream().copyTo(out, 256 * 1024) }
+        m.openStream("shell:$cmd").use { s -> drain(s, out) }
+    }
+
+    /** Akışı sonuna kadar okur. Kütüphane, karşı taraf kapatınca son okumada "Stream closed" atıyor: bu sonu demek. */
+    private fun drain(s: io.github.muntashirakon.adb.AdbStream, out: OutputStream) {
+        val input = s.openInputStream(); val b = ByteArray(256 * 1024)
+        while (true) {
+            val n = try { input.read(b) } catch (e: java.io.IOException) { if (s.isClosed) -1 else throw e }
+            if (n < 0) break
+            out.write(b, 0, n)
+        }
     }
 
     /** Tek tırnaklı kabuk kaçışı. */

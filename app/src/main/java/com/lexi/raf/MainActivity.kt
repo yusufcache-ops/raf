@@ -448,7 +448,8 @@ private fun App(
         if (restricted && Adb.state != Adb.State.ON) { dirState = DirState.AdbNeeded; return@LaunchedEffect }
         val items = withContext(Dispatchers.IO) {
             when {
-                restricted -> runCatching { sortEntries(AdbFs.list(dir, prefs.showHidden), prefs.sort, rev = prefs.sortRev) }.getOrNull()
+                restricted -> runCatching { sortEntries(AdbFs.list(dir, prefs.showHidden), prefs.sort, rev = prefs.sortRev) }
+                    .onFailure { toast = ToastMsg("Okunamadı: ${it.message ?: it.javaClass.simpleName}") }.getOrNull()
                 tagOpen != null -> sortEntries(prefs.pathsWith(tagOpen!!).map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
                 favOpen -> sortEntries(prefs.favorites.map(::File).filter { it.exists() }.map { entryOf(it, prefs.showHidden) }, prefs.sort, rev = prefs.sortRev)
                 cat != null -> sortEntries(categoryFiles(ctx, cat, prefs.showHidden), prefs.sort, rev = prefs.sortRev)

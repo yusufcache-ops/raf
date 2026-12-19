@@ -1,2 +1,1 @@
-- Android/data ve Android/obb erişimi: Raf artık telefonun kablosuz hata ayıklamasına kendisi bağlanıyor, Shizuku gerekmiyor. Ayarlar › Android/data erişimi'nden bir kez eşleştir (kod bildirimden girilir); sonra bu klasörleri açıp kopyalayabilir, taşıyabilir, yeniden adlandırabilir ve silebilirsin
-- Bu klasörlerde silme kalıcıdır (çöp kutusu yok), her seferinde onay sorulur
+- Android/data: bağlıyken klasörün açılmaması düzeltildi
