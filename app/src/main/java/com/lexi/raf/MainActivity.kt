@@ -553,12 +553,8 @@ private fun App(
     fun deleteNow(files: List<File>) {
         selected = emptySet(); detail = null
         runJob("Çöpe taşınıyor") {
-            val undo = files.groupBy { volRootOf(it) }.map { (root, fs) -> root to Trash.move(fs, root) }
-            val n = files.size
-            say(if (n == 1) "${files[0].name} çöpe taşındı" else "$n öğe çöpe taşındı") {
-                toast = null
-                runJob("Geri yükleniyor") { undo.forEach { (root, ids) -> Trash.restore(ids, root) } }
-            }
+            // Bildirim gösterilmez; yanlışlıkla silinen çöp kutusundan geri yüklenebilir
+            files.groupBy { volRootOf(it) }.forEach { (root, fs) -> Trash.move(fs, root) }
         }
     }
     fun askDelete(files: List<File>) {
