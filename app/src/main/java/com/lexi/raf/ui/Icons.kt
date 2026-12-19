@@ -136,3 +136,53 @@ object FileIc {
     /** Kod ailesi metin önizlemesinde eş aralıklı yazıyla açılır. */
     fun isCode(ext: String): Boolean = of(ext).first.let { it == code || it == html || it == css || it == data }
 }
+
+/** A · Renkli kâğıt: dosya türleri için renk, iç işaret ve uzantı etiketi. */
+object FileArtStyle {
+    data class Kind(val color: Color, val inner: String?, val label: String)
+    private const val P_DOC = "M8 12h8M8 15h8M8 18h5"
+    private const val P_PDF = "M8 14h8M8 17h5"
+    private const val P_XLS = "M8 12h8v6H8zM8 15h8M12 12v6"
+    private const val P_PPT = "M9 18v-3M12 18v-6M15 18v-4"
+    private const val P_ZIP = "M12 9v1.5M12 12v1.5M11 15h2v2.5h-2z"
+    private const val P_AUD = "M10.5 17.5V11l5-1v6M10.5 17.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M15.5 16a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"
+    private const val P_APK = "M12 7l5 2.5v5L12 17l-5-2.5v-5zM7 9.5l5 2.5 5-2.5M12 12v5"
+    private const val P_CODE = "M10 11l-2.5 3 2.5 3M14 11l2.5 3-2.5 3"
+    private const val P_IMG = "M7.5 17l3-3 2 2 2-2 2 3M14.5 11.5h.01"
+    private const val P_VID = "M10.5 11.5l4 2.5-4 2.5z"
+    private const val P_DB = "M8 11c0-.8 1.8-1.5 4-1.5s4 .7 4 1.5v6c0 .8-1.8 1.5-4 1.5s-4-.7-4-1.5zM8 11c0 .8 1.8 1.5 4 1.5s4-.7 4-1.5M8 14c0 .8 1.8 1.5 4 1.5s4-.7 4-1.5"
+    private const val P_FONT = "M9.5 18l2.5-7 2.5 7M10.4 15.5h3.2"
+
+    fun of(ext: String): Kind {
+        val e = ext.lowercase().replace('ı', 'i').replace("i̇", "i")
+        fun k(c: Long, p: String?, l: String = e.uppercase().take(4)) = Kind(Color(c), p, l)
+        return when (e) {
+            "pdf" -> k(0xFFC0392B, P_PDF)
+            "doc", "docx", "odt", "rtf" -> k(0xFF2F5DA8, P_DOC, "DOC")
+            "xls", "xlsx", "csv", "ods" -> k(0xFF2E7D4F, P_XLS, if (e == "csv") "CSV" else "XLS")
+            "ppt", "pptx", "odp" -> k(0xFFC2611F, P_PPT, "PPT")
+            "txt", "md", "log", "ini", "cfg", "conf", "srt" -> k(0xFF6B665D, P_DOC)
+            "zip", "rar", "7z", "tar", "gz", "xz", "bz2" -> k(0xFF8A6A1F, P_ZIP)
+            "mp3", "wav", "ogg", "m4a", "flac", "aac", "opus" -> k(0xFF2F7F7F, P_AUD)
+            "apk", "xapk", "apks", "apkm" -> k(0xFF5E8A2E, P_APK)
+            "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp" -> k(0xFF3D5F8A, P_IMG)
+            "mp4", "mkv", "webm", "mov", "avi", "3gp" -> k(0xFF6B4A8A, P_VID)
+            "js", "ts", "jsx", "tsx", "py", "kt", "kts", "java", "c", "cpp", "h", "hpp", "sh", "php", "go", "rs", "swift", "dart", "rb", "lua", "gradle",
+            "html", "htm", "xml", "svg", "css", "scss", "sass", "less", "json", "yaml", "yml", "toml" -> k(0xFF8A3D62, P_CODE)
+            "db", "sql", "sqlite", "sqlite3" -> k(0xFF4A5A6B, P_DB)
+            "ttf", "otf", "woff", "woff2" -> k(0xFF5B4E7A, P_FONT)
+            else -> k(0xFF8A8478, null, if (e.isEmpty() || e == "dosya") "" else e.uppercase().take(4))
+        }
+    }
+
+    /** Özel klasörün rengi ve ön kapağındaki küçük işaret. */
+    fun folder(name: String): Pair<Color, String?> = when (name.lowercase()) {
+        "download", "downloads", "indirilenler", "i̇ndirilenler" -> Color(0xFF3F6B4A) to Ic.downloads
+        "pictures", "dcim", "camera", "screenshots", "görseller" -> Color(0xFF3D5F8A) to Ic.images
+        "movies", "videolar", "videos" -> Color(0xFF6B4A8A) to Ic.videos
+        "music", "müzik", "podcasts", "ringtones", "notifications", "alarms", "recordings" -> Color(0xFF2F6F6F) to Ic.music
+        "documents", "belgeler" -> Color(0xFF7F5714) to Ic.docs
+        "arşivler", "archives" -> Color(0xFF4A463F) to Ic.archives
+        else -> Color(0xFFA8492B) to null
+    }
+}

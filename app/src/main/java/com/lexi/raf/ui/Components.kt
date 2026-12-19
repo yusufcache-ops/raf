@@ -87,11 +87,11 @@ fun RoundButton(d: String, onClick: () -> Unit, tint: Color = C.text, fill: Bool
 @Composable
 fun ItemBadge(isDir: Boolean, ext: String, size: Dp = 44.dp, name: String = "", file: java.io.File? = null) {
     val shape = RoundedCornerShape(if (size > 44.dp) 16.dp else 14.dp)
-    Box(Modifier.size(size).clip(shape).background(C.fill, shape), contentAlignment = Alignment.Center) {
-        if (isDir) { val (d, c) = FileIc.folder(name); Glyph(d, c, stroke = 1.6f) }
-        else if (file != null) FileThumb(file, size) { val (d, c) = FileIc.of(ext); Glyph(d, c, stroke = 1.6f) }
-        else { val (d, c) = FileIc.of(ext); Glyph(d, c, stroke = 1.6f) }
-    }
+    val art: @Composable () -> Unit = { FileArt(isDir, ext, name, size) }
+    if (!isDir && file != null && Thumbs.wants(file)) {
+        // Resim/video önizlemesi ve APK ikonu; yüklenene kadar renkli kâğıt
+        Box(Modifier.size(size).clip(shape), contentAlignment = Alignment.Center) { FileThumb(file, size, art) }
+    } else Box(Modifier.size(size), contentAlignment = Alignment.Center) { art() }
 }
 
 /** Basılı tutmayı da destekleyen dokunma alanı. */

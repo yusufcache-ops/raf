@@ -1,4 +1,1 @@
-- Seçim modunda üstte ikinci bir "N seçildi / Tümü" satırı çıkmıyor; seçim işlemleri yalnız alt panelde (tasarımdaki gibi)
-- Bildirimler artık alt sayfaların önünde görünüyor (ör. "Adres kopyalandı")
-- Wi-Fi paylaşımının tarayıcı sayfası da krem temaya geçti
-- Tema değişiminde gereksiz yeniden çizim düzeltildi
+- Yeni dosya simgeleri: her tür kendi renginde, köşesi kıvrık kâğıt ve uzantı etiketiyle (PDF, DOC, XLS, MP3…); klasörler dolu klasör, özel klasörler kendi renginde
