@@ -44,8 +44,6 @@ import com.lexi.raf.ui.CleanScreen
 import com.lexi.raf.ui.CleanResult
 import com.lexi.raf.ui.Fact
 import com.lexi.raf.data.Props
-import com.lexi.raf.data.Samples
-import com.lexi.raf.data.SampleVideo
 import com.lexi.raf.data.queryFiles
 import com.lexi.raf.data.Clean
 import com.lexi.raf.data.TextFiles
@@ -743,17 +741,7 @@ private fun App(
             }
             else if (appsOpen) AppsScreen(apps, onBack = { appsOpen = false }, onApp = { appMenu = it })
             else if (trashOpen) TrashScreen(trashItems, onBack = { trashOpen = false }, onEmpty = { dialog = Dlg.EmptyTrash }, onItem = { trashMenu = it })
-                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onApps = { appsOpen = true }, onNet = { netOpen = true }, onTags = { tagsSheet = true }, onSamples = {
-                    runJob("Deneme dosyaları oluşturuluyor") { prog ->
-                        fun raw(id: Int) = runCatching { ctx.resources.openRawResource(id).use { it.readBytes() } }.getOrNull()
-                        val d = Samples.create(internalRoot, raw(R.raw.ornek_rar5), raw(R.raw.ornek_sifreli5))
-                        prog(0.5f)
-                        // Video telefonun kodlayıcısıyla üretilir; desteklemiyorsa atlanır
-                        runCatching { SampleVideo.write(File(d, "Video/Deneme videosu.mp4")) }
-                        prog(1f)
-                        withContext(Dispatchers.Main) { openDir(d); say("${d.name} klasörü oluşturuldu: önce BENİ OKU.txt'ye bak") }
-                    }
-                })
+                else SettingsScreen(prefs, update, trashItems?.size ?: 0, onSort = { sortSheet = true }, onInstall = { (update as? UpdateState.Available)?.let { dismissedCode = it.info.code }; Updater.install(ctx) }, onCheck = { updAsked = true; Updater.check(force = true) }, onTrash = { trashOpen = true }, onApps = { appsOpen = true }, onNet = { netOpen = true }, onTags = { tagsSheet = true })
             }
         }
     }

@@ -31,7 +31,7 @@ import com.lexi.raf.update.UpdateState
 import com.lexi.raf.update.Updater
 
 @Composable
-fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onTrash: () -> Unit, onApps: () -> Unit, onNet: () -> Unit, onTags: () -> Unit, onSamples: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onTrash: () -> Unit, onApps: () -> Unit, onNet: () -> Unit, onTags: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 180.dp),
@@ -66,8 +66,6 @@ fun SettingsScreen(prefs: Prefs, update: UpdateState, trashCount: Int, onSort: (
             NavRow("Uygulamalar", "Yüklü uygulamalar ve APK'lar", onApps)
             Divider()
             NavRow("Ağ ve paylaşım", if (prefs.nets.isEmpty()) "Wi-Fi paylaşımı, SMB, FTP" else "${prefs.nets.size} konum", onNet)
-            Divider()
-            NavRow("Deneme dosyaları oluştur", "Raf Deneme", onSamples)
         }
 
         SectionTitle("Uygulama")

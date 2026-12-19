@@ -1,3 +1,2 @@
-- Etiketler serbest: "Yeni etiket" ile ad ve renk seçip istediğin kadar etiket oluştur
-- Ana sayfada bir etikete basılı tut ya da Ayarlar > Etiketler'den adını, rengini değiştir veya sil
-- Dosyanın ⋮ panelinden de yeni etiket oluşturup hemen o dosyaya verebilirsin
+- Etiketler serbest: "Yeni etiket" ile ad ve renk seçip istediğin kadar etiket oluştur; basılı tutarak düzenle ya da sil
+- Ayarlar'dan "Deneme dosyaları oluştur" kaldırıldı
