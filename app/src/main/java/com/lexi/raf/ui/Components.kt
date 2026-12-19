@@ -344,6 +344,16 @@ fun PasteBar(text: String, confirm: String, onCancel: () -> Unit, onPaste: () ->
     }
 }
 
+/** Sağ altta "yeni klasör" düğmesi (alt panelin olmadığı ağ klasöründe). */
+@Composable
+fun Fab(onClick: () -> Unit) {
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp), contentAlignment = Alignment.BottomEnd) {
+        Box(Modifier.size(56.dp).warmShadow(16.dp, RoundedCornerShape(20.dp)).background(C.ink, RoundedCornerShape(20.dp)).tap(20.dp, onClick), contentAlignment = Alignment.Center) {
+            Glyph("M12 5v14M5 12h14", C.onInk, stroke = 2.2f)
+        }
+    }
+}
+
 /** Başlık satırı: geri düğmesi ve başlık. */
 @Composable
 fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
