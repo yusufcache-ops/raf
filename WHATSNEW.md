@@ -1,2 +1,1 @@
-- Daha hızlı klasör açma: büyük klasörlerde öğeler paralel okunuyor, sıralama hızlandı
-- Daha küçük APK: yalnız 64 bit ARM için derleniyor
+- Daha hızlı ilk açılış ve daha akıcı kaydırma (hazır derleme profilleri kurulumda uygulanıyor)
